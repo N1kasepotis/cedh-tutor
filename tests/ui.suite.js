@@ -34,15 +34,12 @@ test('home is a single-screen acid index with the eight existing actions', () =>
 
   assert.match(wxml, /class="home-title-brand">cEDH Tutor<\/text>/);
   assert.match(wxml, /class="home-title-zh">竞技指挥官导师<\/text>/);
-  // 侧脊格言（cEDH 精神题词）：从底部中置移到页面右缘竖排，随目录一起滚动
-  assert.match(wxml, /class="home-edge-tagline"[^>]*>PLAY TO WIN \| PLAY FOR THE GAME<\/text>/);
-  const tagline = (wxml.match(/class="home-edge-tagline"[^>]*>([^<]+)<\/text>/) || [])[1];
-  assert.match(tagline, /^[A-Z0-9 |]+$/);
-  assert.ok(tagline.length <= 46);
-  assert.match(wxml, /class="home-actions"[\s\S]*<text class="home-edge-tagline"[^>]*>[^<]*<\/text>\s*<\/view>/);
-  assert.match(wxss, /\.home-edge-tagline\s*{[^}]*position:\s*absolute[^}]*pointer-events:\s*none[^}]*writing-mode:\s*vertical-rl/);
-  // 侧脊题词与底部版权左右都留安全区内缩，避免贴边被屏幕圆角吞掉
-  assert.match(wxss, /\.home-edge-tagline\s*{[^}]*padding-right:\s*calc\(14rpx \+ env\(safe-area-inset-right\)\)/);
+  // 两句题词只在标题区出现一次，菜单和按压态都不能盖住它们。
+  const hero = wxml.slice(wxml.indexOf('class="home-hero"'), wxml.indexOf('class="home-actions"'));
+  assert.match(hero, /class="home-title-row"[\s\S]*class="home-motto">\s*<text>PLAY TO WIN<\/text>\s*<text>PLAY FOR THE GAME<\/text>/);
+  assert.deepEqual(wxml.match(/PLAY TO WIN|PLAY FOR THE GAME/g), ['PLAY TO WIN', 'PLAY FOR THE GAME']);
+  assert.doesNotMatch(wxml + wxss, /home-edge-tagline/);
+  assert.match(wxss, /\.home-title-row\s*{[^}]*flex-wrap:\s*wrap/);
   assert.match(wxss, /\.home-colophon\s*{[^}]*padding-right:\s*calc\(48rpx \+ env\(safe-area-inset-right\)\)/);
   assert.doesNotMatch(wxml, /home-epigraph/);
   assert.doesNotMatch(wxml + wxss + js, /home-format-|RULE 903|redact/i);
@@ -237,10 +234,9 @@ test('home uses licensed embedded display and pixel fonts with device-safe fallb
   // 一律靠字体与字重立住，一加投影就回到「发光大字」那类廉价效果。
   // 旧橙色双影配色不得复现
   assert.doesNotMatch(wxss, /text-shadow|#8A7200|#F26A1B|#8F3A05/);
-  // 侧脊题词：竖排贴右缘，Courier 工业注释体、无投影（位置/竖排在第一组测试锁定）
-  const edgeTaglineRule = (wxss.match(/\.home-edge-tagline\s*{([^}]*)}/) || [])[1] || '';
-  assert.match(edgeTaglineRule, /font-family:\s*"Courier New"/);
-  assert.doesNotMatch(edgeTaglineRule, /text-shadow/);
+  const mottoRule = (wxss.match(/\.home-motto\s*{([^}]*)}/) || [])[1] || '';
+  assert.match(mottoRule, /font-family:\s*"Courier New"/);
+  assert.doesNotMatch(mottoRule, /position:\s*(absolute|fixed)/);
   const titleBrandRule = (wxss.match(/\.home-title-brand\s*{([^}]*)}/) || [])[1] || '';
   assert.doesNotMatch(titleBrandRule, /text-shadow/);
   const chineseTextRules = Array.from(

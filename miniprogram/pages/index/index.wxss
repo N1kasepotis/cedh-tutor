@@ -101,20 +101,19 @@ page {
   overflow-y: auto;
 }
 
+/* 标题贴近目录。屏高不足时先收回上方留白，再允许内容滚动。 */
 .home-hero {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 43vh;
   flex-direction: column;
-  padding-right: 24rpx;
-  padding-bottom: 30rpx;
-  padding-left: 20rpx;
-  overflow: hidden;
+  justify-content: flex-end;
+  padding: 0 32rpx 30rpx 20rpx;
 }
 
 .home-title-block {
   display: flex;
   min-width: 0;
-  margin-top: 5vh;
+  margin-top: 2vh;
   flex-direction: column;
   align-items: flex-start;
   overflow: visible;
@@ -148,10 +147,32 @@ page {
   line-height: 1;
 }
 
-/* 中文副标题后面跟一个闪烁的输入光标，像这行字还在往下打 */
+/* 题词随副标题排版，极大字号时整组换行，不覆盖字标或菜单。 */
+.home-title-row {
+  display: flex;
+  width: 100%;
+  margin-top: 22rpx;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.home-motto {
+  display: flex;
+  flex-direction: column;
+  margin-left: auto;
+  color: rgba(0,0,0,0.7);
+  font-family: "Courier New", Courier, ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  line-height: 1.2;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .home-title-zh-line {
   display: flex;
-  margin-top: 22rpx;
   padding: 4px 7px 5px;
   background: #0A0A0A;
   align-items: flex-start;
@@ -176,7 +197,6 @@ page {
 }
 
 .home-actions {
-  position: relative;
   box-sizing: border-box;
   display: flex;
   flex: 1 0 auto;
@@ -192,7 +212,7 @@ page {
   min-height: 44px;
   flex: 1 1 0;
   align-items: center;
-  padding: 0 24px 0 20rpx;
+  padding: 0 32rpx 0 20rpx;
   overflow: visible;
   color: #0A0A0A;
   background: transparent;
@@ -380,38 +400,27 @@ page {
   text-align: right;
 }
 
-/* 侧栏格言：竖排贴右侧脊；离右缘留出安全区、上下留白，避免被屏幕圆角/刘海吞掉 */
-.home-edge-tagline {
-  position: absolute;
-  pointer-events: none;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-right: 14rpx;
-  padding-right: calc(14rpx + constant(safe-area-inset-right));
-  padding-right: calc(14rpx + env(safe-area-inset-right));
-  writing-mode: vertical-rl;
-  text-orientation: sideways;
-  color: rgba(0,0,0,0.35);
-  font-family: "Courier New", Courier, "Nimbus Mono PS", ui-monospace, monospace;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  line-height: 1;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 @media (min-width: 480px) {
   .home-title-brand {
     font-size: 65px;
   }
 }
 
+@media (max-width: 400px) {
+  .home-motto {
+    letter-spacing: 0;
+  }
+
+  .home-title-zh {
+    letter-spacing: 2px;
+  }
+}
+
 @media (max-width: 360px) {
+  .home-motto {
+    font-size: 9px;
+  }
+
   .home-title-zh {
     font-size: 16px;
   }
@@ -433,6 +442,15 @@ page {
 }
 
 @media (max-width: 340px) {
+  .home-title-zh-line {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
+  .home-title-zh {
+    letter-spacing: 1px;
+  }
+
   .home-button-zh {
     letter-spacing: 1px;
   }
@@ -461,10 +479,10 @@ page {
   }
 
   .home-title-block {
-    margin-top: 2vh;
+    margin-top: 1vh;
   }
 
-  .home-title-zh-line {
+  .home-title-row {
     margin-top: 14rpx;
   }
 
@@ -503,7 +521,7 @@ page {
   flex: 0 0 44px;
   align-items: center;
   justify-content: space-between;
-  padding: 0 40rpx 0 20rpx;
+  padding: 0 32rpx 0 20rpx;
   background: #0A0A0A;
   color: #FFFFFF;
   font-size: 13px;
