@@ -912,7 +912,7 @@ Page({
   },
 
   manaReset() {
-    if (!this.manaPool) return;
+    if (!this.manaPool || !totalMana(this.manaPool)) return;
     wx.showModal({
       title: '清空法术力池',
       content: '将所有颜色的法术力归零？',

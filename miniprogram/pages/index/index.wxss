@@ -25,7 +25,7 @@ page {
    只剩「直线段 + transform + 既有色板」，而 Voronoi 的胞元边恰好全是直线段，
    又天然不规则、没有可重复的单元。线段坐标由 scripts/build-home-voronoi.js 构建期算好。
 
-   线场铺满整页，压在注释墙、字标与八行目录之下作底纹。线段的 left / top / width
+   线场铺满整页，压在字标与八行目录之下作底纹。线段的 left / top / width
    一律用 vw：三者同单位，几何就与容器尺寸和屏幕长宽比彻底解耦。若改回百分比，
    横向按容器宽解析、纵向按容器高解析，容器一旦不是正方形，线段就落不到该落的端点上，
    胞元会在交汇处裂开。左右各外扩 10vw，溢出部分由 .home 的 overflow:hidden 裁掉，
@@ -96,15 +96,14 @@ page {
   display: flex;
   width: 100%;
   height: 100%;
-  min-height: 0;
   flex-direction: column;
+  /* 横屏或超短窗口允许滚动，底部入口始终可达 */
+  overflow-y: auto;
 }
 
 .home-hero {
-  box-sizing: border-box;
   display: flex;
-  min-height: 0;
-  flex: 0 0 45vh;
+  flex: 0 0 auto;
   flex-direction: column;
   padding-right: 24rpx;
   padding-bottom: 30rpx;
@@ -112,84 +111,10 @@ page {
   overflow: hidden;
 }
 
-/* 规则宣言：满墙涂鸦式压迫感——极密行距、整体轻微倾斜、贴边溢出，不再优雅留白 */
-.home-format-notes {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-right: -12rpx;
-  transform: rotate(-1.3deg);
-  transform-origin: left top;
-  font-family: "Courier New", Courier, "Nimbus Mono PS", ui-monospace, monospace;
-}
-
-.home-format-note {
-  display: block;
-  max-width: 100%;
-  color: rgba(0,0,0,0.35);
-  font-size: 7px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.4px;
-  line-height: 1.15;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.home-format-note-next {
-  margin-top: 3rpx;
-}
-
-.home-format-para {
-  margin-top: 12rpx;
-  color: #0A0A0A;
-}
-
-/* 审查/遮挡：每次进页随机涂黑一整行——把那一行自己的文字盒染成实心黑、字色同底而隐去。
-   黑条即文字盒本身，故与文字天然等宽等高、必定盖住；不做像素定位，字体回退与屏高断点
-   都不会让它悬空。左右各外扩 6rpx 作马克笔涂抹感，用负 margin 抵消保持左缘对齐。
-
-   2026-11-20 起涂黑是「写」上去的：进页 0.3s 后，一条黑条从左往右分八下涂过这一行，
-   一共 0.4s，只播一次。黑条是这个文字盒的 ::after，贴着盒子四边，同样不做像素定位。
-   文字盒自己的底色等笔画走完的那一刻才跳成黑色：哪个渲染器不给文字组件画伪元素，
-   这一行照样会被涂黑，只是看不到笔画。这条规则本身就是终态，减弱动态效果时直接停在这里。
-   每次进页都重播，靠的是 onShow 先清掉涂黑的行、渲染完再挑一行（见 index.js）。 */
-.home-format-note.is-redacted {
-  position: relative;
-  padding: 0 6rpx;
-  margin-left: -6rpx;
-  color: #0A0A0A;
-  background: #0A0A0A;
-  animation: home-redact-fill 0.4s step-end 0.3s both;
-}
-
-.home-format-note.is-redacted::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  background: #0A0A0A;
-  transform-origin: left center;
-  animation: home-redact-stroke 0.4s steps(8, end) 0.3s both;
-}
-
-@keyframes home-redact-stroke {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-@keyframes home-redact-fill {
-  from { background: transparent; }
-  to { background: #0A0A0A; }
-}
-
 .home-title-block {
   display: flex;
   min-width: 0;
-  margin-top: auto;
+  margin-top: 5vh;
   flex-direction: column;
   align-items: flex-start;
   overflow: visible;
@@ -203,22 +128,20 @@ page {
   white-space: nowrap;
 }
 
-/* 喊叫：超粗 grotesk 横向拉伸变形 + 倾斜；字号留边以保证品牌名在窄机型不被右缘裁掉 */
+/* 字标跟随屏宽，黑字直接印在底色上，副标题反白 */
 .home-title-brand {
-  color: #FFFFFF;
+  color: #0A0A0A;
   font-family: "cEDHDisplay", "Arial Black", Impact, "Avenir Next Condensed", "DIN Condensed", sans-serif;
-  font-size: 48px;
+  font-size: 13.6vw;
   font-weight: 900;
   letter-spacing: -0.06em;
   line-height: 0.84;
   -webkit-font-smoothing: antialiased;
-  -webkit-text-stroke: 0.6px #FFFFFF;
   transform: scaleX(1.18) skewX(-10deg);
   transform-origin: left center;
 }
 
 .home-title-zh {
-  margin-top: 20rpx;
   color: #FFFFFF;
   font-size: 18px;
   letter-spacing: 5px;
@@ -228,13 +151,16 @@ page {
 /* 中文副标题后面跟一个闪烁的输入光标，像这行字还在往下打 */
 .home-title-zh-line {
   display: flex;
+  margin-top: 22rpx;
+  padding: 4px 7px 5px;
+  background: #0A0A0A;
   align-items: flex-start;
 }
 
 /* 输入光标：白色 I 型竖线，和副标题同一个白，每秒闪一次（亮半秒、灭半秒，硬切，不渐隐）。
    尺寸照着这套点阵字体自己的竖线「|」：字体一个 em 分 10 格，一格 0.1em；
    「|」宽一格、高九格、贴着行底，汉字也是高九格、贴着行底，所以光标和字一样高，宽正好一笔。
-   它和副标题共用 .home-title-zh，字号和上边距跟着各个屏幕断点一起变，这些比例在每个断点都成立。
+   它和副标题共用 .home-title-zh，字号跟着各个屏幕断点一起变，这些比例在每个断点都成立。
    副标题的字距在最后一个字后面也留了一点空，光标就落在下一个字该开始的地方。 */
 .home-cursor {
   align-self: flex-end;
@@ -250,10 +176,10 @@ page {
 }
 
 .home-actions {
+  position: relative;
   box-sizing: border-box;
   display: flex;
-  min-height: 0;
-  flex: 1 1 55%;
+  flex: 1 0 auto;
   flex-direction: column;
   border-top: 5px solid #0A0A0A;
 }
@@ -263,10 +189,10 @@ page {
   box-sizing: border-box;
   display: flex;
   min-width: 0;
-  min-height: 0;
+  min-height: 44px;
   flex: 1 1 0;
   align-items: center;
-  padding: 0 40rpx 0 20rpx;
+  padding: 0 24px 0 20rpx;
   overflow: visible;
   color: #0A0A0A;
   background: transparent;
@@ -296,7 +222,7 @@ page {
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   overflow: hidden;
   white-space: nowrap;
@@ -357,13 +283,12 @@ page {
 /* 月报入口的更新日期：电光蓝色块、黑字，整块斜切，后面错开一层黑色实色块当硬阴影。
    本页不用斜体也不用阴影属性，斜化走 skewX，阴影就是一层没有模糊的色块，和首页别处一样硬。
    电光蓝的字直接压在荧光黄上对比度不到 2:1，所以字放在色块上。
-   顶端对齐中文：色块 16px 加 2px 错位，在中文的 20px 行高以内，不会被这一行裁掉。
+   色块 16px 加 2px 错位，与 20px 中文居中对齐。
    右边距 auto 把它贴在中文后面，英文副标题照旧靠右。点阵字在 10px 原尺寸最清楚。 */
 .home-meta-updated {
   position: relative;
   display: block;
   flex: 0 0 auto;
-  align-self: flex-start;
   margin: 0 auto 0 20rpx;
   transform: skewX(-12deg);
 }
@@ -404,7 +329,7 @@ page {
 }
 
 /* 暴力按压：整块反相为黑底 + 电光蓝字，而非温柔缩放 */
-.home-index-active {
+.home-button.home-index-active {
   background: #0A0A0A;
 }
 
@@ -414,8 +339,8 @@ page {
   background: #00B3FF;
 }
 
-.home-index-active .home-button-zh,
-.home-index-active .home-button-en {
+.home-button.home-index-active .home-button-zh,
+.home-button.home-index-active .home-button-en {
   color: #00B3FF;
 }
 
@@ -457,14 +382,14 @@ page {
 
 /* 侧栏格言：竖排贴右侧脊；离右缘留出安全区、上下留白，避免被屏幕圆角/刘海吞掉 */
 .home-edge-tagline {
-  position: fixed;
+  position: absolute;
+  pointer-events: none;
   top: 0;
   bottom: 0;
   right: 0;
   display: flex;
   align-items: center;
-  padding-top: 60rpx;
-  padding-bottom: 60rpx;
+  justify-content: center;
   padding-right: 14rpx;
   padding-right: calc(14rpx + constant(safe-area-inset-right));
   padding-right: calc(14rpx + env(safe-area-inset-right));
@@ -480,68 +405,81 @@ page {
   white-space: nowrap;
 }
 
-@media (max-width: 360px) {
+@media (min-width: 480px) {
   .home-title-brand {
-    font-size: 42px;
+    font-size: 65px;
   }
+}
 
+@media (max-width: 360px) {
   .home-title-zh {
     font-size: 16px;
   }
 
-  /* 窄屏只收紧间距，不再把功能文本降到 8px——挤版面该让装饰让路，不该让说明让路 */
   .home-button-en {
     margin-left: 12rpx;
     letter-spacing: 1px;
+  }
+
+  .home-meta-updated {
+    margin-left: 12rpx;
+  }
+}
+
+@media (max-width: 389px) {
+  .home-button-meta .home-button-en {
+    letter-spacing: 0;
+  }
+}
+
+@media (max-width: 340px) {
+  .home-button-zh {
+    letter-spacing: 1px;
+  }
+
+  .home-button-en,
+  .home-meta-face {
+    letter-spacing: 0;
+  }
+
+  .home-button-meta .home-button-zh {
+    font-size: 18px;
+  }
+
+  .home-meta-face {
+    padding: 3px;
+  }
+
+  .home-button-shift {
+    padding-left: 40rpx;
   }
 }
 
 @media (max-height: 700px) {
   .home-hero {
-    flex-basis: 40vh;
-    padding-bottom: 22rpx;
+    padding-bottom: 20rpx;
   }
 
-  .home-format-note-next {
-    margin-top: 2rpx;
+  .home-title-block {
+    margin-top: 2vh;
   }
 
-  .home-format-para {
-    margin-top: 8rpx;
-  }
-
-  .home-title-brand {
-    font-size: 42px;
+  .home-title-zh-line {
+    margin-top: 14rpx;
   }
 
   .home-title-zh {
-    margin-top: 14rpx;
     font-size: 15px;
   }
 }
 
 @media (max-height: 600px) {
-  .home-hero {
-    flex-basis: 40vh;
+  .home-button {
+    min-height: 40px;
   }
 
   .home-title-brand {
-    font-size: 38px;
-  }
-
-  .home-title-zh {
-    margin-top: 10rpx;
-    font-size: 13px;
-  }
-
-  .home-format-note {
-    font-size: 6px;
-    letter-spacing: 0.2px;
-    line-height: 1.1;
-  }
-
-  .home-colophon-item {
-    font-size: 6px;
+    font-size: 13vw;
   }
 }
 
@@ -555,13 +493,30 @@ page {
     animation: none;
   }
 
-  /* 光标常亮不闪；涂黑直接是终态，没有笔画 */
-  .home-cursor,
-  .home-format-note.is-redacted,
-  .home-format-note.is-redacted::after {
+  .home-cursor {
     animation: none;
   }
 }
-/* A single doorway keeps community tools out of the main game-tool grid. */
-.home-community-entry { flex:0 0 44px; width:100%; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:0 40rpx 0 20rpx; background:#0A0A0A; color:#FFFFFF; font-size:13px; }
-.home-community-active { color:#00B3FF; }
+
+.home-community-entry {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40rpx 0 20rpx;
+  background: #0A0A0A;
+  color: #FFFFFF;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .home-community-entry {
+    font-size: 12px;
+    word-spacing: -0.12em;
+  }
+}
+
+.home-community-active {
+  color: #00B3FF;
+}

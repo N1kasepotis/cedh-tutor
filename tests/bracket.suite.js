@@ -2272,7 +2272,7 @@ test('长尾组合技收敛成一条证据，并应用工具的保守 B3 内容�
 
 // 2026-11-10 代码审查：清空原先不看本机存储删没删成功，界面照样清空，下次进页又读回旧牌表。
 // 现在和套牌试玩的「清除现套牌」一样：删成功才清界面，失败就提示、界面原样。
-test('强度分级清空：本机牌表删掉了才清界面，删失败就提示、界面原样', () => {
+function withBracketPage(run) {
   const originalPage = global.Page;
   const originalWx = global.wx;
   let definition = null;
@@ -2306,14 +2306,22 @@ test('强度分级清空：本机牌表删掉了才清界面，删失败就提�
       analysisRequestId: 3,
       setData(patch) { Object.assign(this.data, patch); },
     });
+    run({ page, store, result, toasts, setConfirm(value) { confirm = value; }, allowRemove() { removeFails = false; } });
+  } finally {
+    global.wx = originalWx;
+  }
+}
+
+test('强度分级清空：本机牌表删掉了才清界面，删失败就提示、界面原样', () => {
+  withBracketPage(({ page, store, result, toasts, setConfirm, allowRemove }) => {
     store.set('bracketDeckText', 'saved deck');
 
-    confirm = false;
+    setConfirm(false);
     page.clearDeck();
     assert.equal(page.data.deckText, '1 Sol Ring', '取消就什么都不动');
     assert.deepEqual(toasts, []);
 
-    confirm = true;
+    setConfirm(true);
     page.clearDeck();
     assert.equal(page.data.deckText, '1 Sol Ring', '本机没删掉，输入框不能先清空');
     assert.equal(page.data.result, result);
@@ -2321,7 +2329,7 @@ test('强度分级清空：本机牌表删掉了才清界面，删失败就提�
     assert.equal(store.get('bracketDeckText'), 'saved deck');
     assert.deepEqual(toasts, ['牌表清空失败']);
 
-    removeFails = false;
+    allowRemove();
     page.clearDeck();
     assert.equal(page.data.deckText, '');
     assert.equal(page.data.canAnalyze, false);
@@ -2329,7 +2337,45 @@ test('强度分级清空：本机牌表删掉了才清界面，删失败就提�
     assert.equal(page.analysisRequestId, 4, '清空后丢弃进行中的分析结果');
     assert.equal(store.has('bracketDeckText'), false);
     assert.deepEqual(toasts, ['牌表清空失败'], '成功时不再提示');
-  } finally {
-    global.wx = originalWx;
-  }
+  });
+});
+
+test('强度分级输入：粘贴超限不覆盖草稿，编辑和恢复均拦截超限牌表', () => {
+  withBracketPage(({ page, store, toasts }) => {
+    const type = (value) => page.handleDeckInput({ detail: { value } });
+    const paste = (data) => {
+      global.wx.getClipboardData = ({ success }) => success({ data });
+      page.importFromClipboard();
+    };
+    page.editDeck();
+    const valid = Array(400).fill('1 Sol Ring').join('\n');
+    type(valid);
+    assert.equal(page.data.canAnalyze, true);
+    const before = store.get('bracketDeckText');
+    paste(valid.replace(/\n/g, '\r\n') + '\r\n');
+    paste('1 Island\n'.repeat(8) + 'a'.repeat(50000));
+    assert.match(toasts[0], /400 行/);
+    assert.match(toasts[1], /50000/);
+    assert.equal(page.data.deckText, valid);
+    assert.equal(store.get('bracketDeckText'), before);
+    type(valid + '\n');
+    assert.equal(page.data.canAnalyze, false);
+    Object.assign(page.data, { deckText: '', canAnalyze: true, inputWarning: '' });
+    page.restoreDeckText();
+    assert.equal(page.data.canAnalyze, false);
+    assert.match(page.data.inputWarning, /400 行/);
+    page.analyzeDeck();
+    assert.equal(page.data.analyzing, false);
+    assert.match(toasts.at(-1), /400 行/);
+    type('');
+    assert.match(page.data.storageWarning, /未删除/);
+    paste(valid);
+    assert.equal(page.data.storageWarning, '');
+    assert.equal(page.data.inputWarning, '');
+    assert.equal(page.data.canAnalyze, true);
+    global.wx.setStorageSync = () => { throw new Error('storage full'); };
+    type('1 Forest');
+    assert.match(page.data.storageWarning, /未能保存/);
+    assert.equal(page.data.canAnalyze, true);
+  });
 });

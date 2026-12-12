@@ -155,6 +155,7 @@ test('卷心菜对账是独立全屏页，绿/白文本分色、常亮、切出�
   assert.match(wxml, /bindtap="cabbageCast"/);
   assert.match(wxml, /bindtap="cabbageActivate"/);
   assert.match(wxml, /bindtap="cabbageTapToken"/);
+  assert.match(wxml, /wx:if="\{\{item.showTap \|\| item.t\}\}">[\s\S]*\{\{item.t\}\}/);
   // 底部：撤销 + 全部重置（untapAll）+ 重置 1 个食品（Clock of Omens 解 1 个横置的食品）+ 清空；衍生物用官方简中名
   assert.match(wxml, /bindtap="cabbageUndo"[^>]*>撤销/);
   assert.match(wxml, /bindtap="cabbageUntapAll"[^>]*>全部重置/);
@@ -214,10 +215,12 @@ test('卷心菜撤销：只记真实改动，无效点击不占撤销位、挤�
   try {
     const food = () => page.data.cabbageTokens.find((token) => token.key === 'food');
     page.cabbageAddToken(tokenTap('food'));
+    assert.equal(page.data.canUndo, true);
     assert.equal(food().u, 1);
     page.cabbageActivate();
     assert.equal(food().u, 1, '只有 1 个未横置的食品，横置 2 个不生效');
     page.cabbageUndo();
+    assert.equal(page.data.canUndo, false);
     assert.equal(food().u, 0, '撤销退掉的是加食品，不是那次无效横置');
 
     page.cabbageAddToken(tokenTap('food'));
@@ -280,6 +283,33 @@ test('卷心菜撤销：每种真实操作都能逐步退回，引擎开关不�
     for (let i = 0; i < 55; i += 1) page.cabbageAddToken(tokenTap('treasure'));
     for (let i = 0; i < 60; i += 1) page.cabbageUndo();
     assert.equal(page.cabbageState.treasure.u, 5, '只保留最近 50 步');
+  } finally {
+    restore();
+  }
+});
+
+test('卷心菜关闭引擎后不再产费，先前横置的衍生物仍可查看和重置', () => {
+  const { page, restore } = openCabbagePage();
+  try {
+    const clue = () => page.data.cabbageTokens.find((token) => token.key === 'clue');
+    page.cabbageAddToken(tokenTap('food'));
+    page.cabbageAddToken(tokenTap('food'));
+    assert.equal(page.data.cabbageAvail, 0);
+    page.cabbageActivate();
+    assert.equal(page.cabbageState.food.u, 2);
+    page.toggleCabbageEngine(tokenTap('cabbage'));
+    assert.equal(page.data.cabbageAvail, 1);
+    page.toggleCabbageEngine(tokenTap('cabbage'));
+    assert.equal(page.data.cabbageAvail, 0);
+    page.toggleCabbageEngine(tokenTap('jaheira'));
+    page.cabbageAddToken(tokenTap('clue'));
+    page.cabbageTapToken(tokenTap('clue'));
+    page.toggleCabbageEngine(tokenTap('jaheira'));
+    assert.equal(clue().showTap, false);
+    assert.equal(clue().t, 1);
+    page.cabbageUntapAll();
+    assert.equal(clue().u, 1);
+    assert.equal(clue().t, 0);
   } finally {
     restore();
   }

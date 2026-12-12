@@ -172,7 +172,9 @@ test('伊捷撤销：只记真实改动，计数为 0 时的 − 与开局的新
     for (let i = 0; i < 60; i += 1) page.stormAdjust(adjust('spells', -1));
     page.stormAdjust(adjust('selfDamage', -1));
     assert.equal(page.stormHistory.length, 1, '计数为 0 时的 − 不改状态');
+    assert.equal(page.data.canUndo, true);
     page.stormUndo();
+    assert.equal(page.data.canUndo, false);
     assert.equal(page.data.storm.storm, 0, '撤销退掉的是那次施法');
 
     const steps = [

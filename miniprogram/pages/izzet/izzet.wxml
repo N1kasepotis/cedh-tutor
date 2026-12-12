@@ -56,7 +56,7 @@
     <view class="izzet-flips">拉尔掷硬币　赢 <text class="mono">{{storm.wins}}</text>　输 <text class="mono izzet-loss">{{storm.losses}}</text></view>
 
     <view class="izzet-footer">
-      <view class="text-button" aria-role="button" hover-class="pressable-active" hover-stay-time="120" bindtap="stormUndo">撤销</view>
+      <view class="text-button {{canUndo ? '' : 'disabled'}}" aria-role="button" aria-disabled="{{!canUndo}}" hover-class="{{canUndo ? 'pressable-active' : 'none'}}" hover-stay-time="120" bindtap="stormUndo">撤销</view>
       <view class="text-button" aria-role="button" hover-class="pressable-active" hover-stay-time="120" bindtap="stormReset">新回合</view>
     </view>
   </view>

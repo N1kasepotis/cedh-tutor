@@ -34,43 +34,19 @@ test('home is a single-screen acid index with the eight existing actions', () =>
 
   assert.match(wxml, /class="home-title-brand">cEDH Tutor<\/text>/);
   assert.match(wxml, /class="home-title-zh">竞技指挥官导师<\/text>/);
-  // 侧脊格言（cEDH 精神题词）：从底部中置移到页面右缘竖排，独立于 home-content
+  // 侧脊格言（cEDH 精神题词）：从底部中置移到页面右缘竖排，随目录一起滚动
   assert.match(wxml, /class="home-edge-tagline"[^>]*>PLAY TO WIN \| PLAY FOR THE GAME<\/text>/);
   const tagline = (wxml.match(/class="home-edge-tagline"[^>]*>([^<]+)<\/text>/) || [])[1];
   assert.match(tagline, /^[A-Z0-9 |]+$/);
   assert.ok(tagline.length <= 46);
-  assert.match(wxml, /class="home-content"[\s\S]*<\/view>\s*<text class="home-edge-tagline"/);
-  assert.match(wxss, /\.home-edge-tagline\s*{[^}]*position:\s*fixed[^}]*writing-mode:\s*vertical-rl/);
+  assert.match(wxml, /class="home-actions"[\s\S]*<text class="home-edge-tagline"[^>]*>[^<]*<\/text>\s*<\/view>/);
+  assert.match(wxss, /\.home-edge-tagline\s*{[^}]*position:\s*absolute[^}]*pointer-events:\s*none[^}]*writing-mode:\s*vertical-rl/);
   // 侧脊题词与底部版权左右都留安全区内缩，避免贴边被屏幕圆角吞掉
   assert.match(wxss, /\.home-edge-tagline\s*{[^}]*padding-right:\s*calc\(14rpx \+ env\(safe-area-inset-right\)\)/);
   assert.match(wxss, /\.home-colophon\s*{[^}]*padding-right:\s*calc\(48rpx \+ env\(safe-area-inset-right\)\)/);
   assert.doesNotMatch(wxml, /home-epigraph/);
-  // 工业注释风小字：EDH 与 cEDH 两段、每段三个完整句子，只用大写字母数字与空格（无冒号斜杠句号）
-  const formatNotes = Array.from(
-    wxml.matchAll(/class="home-format-note[^"]*">([^<]+)<\/text>/g),
-    (match) => match[1],
-  );
-  assert.equal(formatNotes.length, 9);
-  assert.match(formatNotes[0], /^RULE 903 DEFINES EDH AS MULTIPLAYER COMMANDER$/);
-  assert.match(formatNotes[3], /^CEDH PLAYS THE SAME RULES AT FULL POWER$/);
-  assert.match(formatNotes[6], /^EVERY SEAT PLAYS TO WIN AND NO ONE APOLOGIZES$/);
-  formatNotes.forEach((note) => assert.match(note, /^[A-Z0-9 ]+$/));
-  // 单行纪律：每句 ≤46 字符，7px Courier 在最窄机型也不折行，防止注释块撑破 45vh 压进目录
-  formatNotes.forEach((note) => assert.ok(note.length <= 46, `注释句需单行（≤46 字符）：${note}`));
-  assert.equal((wxml.match(/home-format-para/g) || []).length, 2);
-  // 氛围文字密度 ③：宣言整墙轻微倾斜、审查黑条压住一条规则、字符 /// 作粗暴分割
-  assert.match(wxss, /\.home-format-notes\s*{[^}]*transform:\s*rotate\(-1\.3deg\)/);
-  // 审查＝随机涂黑一整行：把该行自身文字盒染黑、字色同底隐去，黑条与文字天然等宽等高必定盖住。
-  // 绝不用绝对定位/像素 top 定位（字体回退与屏高断点会让黑条悬空在行间空白或墙外）。
-  assert.match(wxss, /\.home-format-note\.is-redacted\s*{[^}]*color:\s*#0A0A0A[^}]*background:\s*#0A0A0A/);
-  assert.doesNotMatch(wxss, /\.home-redaction/);
-  assert.doesNotMatch(wxml, /home-redaction/);
-  assert.doesNotMatch(wxss, /\.home-format-notes\s*{[^}]*position:\s*absolute/);
-  for (let line = 0; line < 9; line += 1) {
-    assert.match(wxml, new RegExp(`\\{\\{redactionLine === ${line} \\? 'is-redacted' : ''\\}\\}`));
-  }
-  assert.match(js, /REDACTION_LINE_COUNT = 9/);
-  assert.match(js, /redactionLine:\s*Math\.floor\(Math\.random\(\)\s*\*\s*REDACTION_LINE_COUNT\)/);
+  assert.doesNotMatch(wxml + wxss + js, /home-format-|RULE 903|redact/i);
+  assert.match(wxml, /class="home-hero"[^>]*homeNavClearancePx[^>]*>\s*<view class="home-title-block">/);
   assert.match(wxml, /class="home-rule-slash"[^>]*>\/{6,}<\/view>/);
   assert.match(wxss, /\.home-rule-slash\s*{[^}]*color:\s*#0A0A0A/);
   assert.doesNotMatch(wxml, /home-reminder|home-button-leader/);
@@ -152,20 +128,21 @@ test('home is a single-screen acid index with the eight existing actions', () =>
 
   assert.match(wxss, /page\s*{[\s\S]*background:\s*#D0F03C/);
   assert.match(wxss, /\.home\s*{[\s\S]*height:\s*100vh[\s\S]*padding:\s*0[\s\S]*constant\(safe-area-inset-bottom\)[\s\S]*env\(safe-area-inset-bottom\)[\s\S]*background:\s*#D0F03C/);
-  assert.match(wxss, /\.home-hero\s*{[\s\S]*flex:\s*0 0 45vh/);
+  assert.match(wxss, /\.home-content\s*{[^}]*overflow-y:\s*auto/);
   // 顶栏 5px 粗黑分割，取代旧发丝线（排版破坏 ②）
-  assert.match(wxss, /\.home-actions\s*{[\s\S]*flex:\s*1 1 55%[\s\S]*flex-direction:\s*column[\s\S]*border-top:\s*5px solid #0A0A0A/);
+  assert.match(wxss, /\.home-actions\s*{[\s\S]*flex:\s*1 0 auto[\s\S]*flex-direction:\s*column[\s\S]*border-top:\s*5px solid #0A0A0A/);
   assert.match(wxss, /\.home-button\s*{[\s\S]*flex:\s*1 1 0[\s\S]*border-bottom:\s*1px solid rgba\(0,0,0,0\.35\)[\s\S]*border-radius:\s*0/);
   // 暴力按压：整块黑底 + 电光蓝字（反相，非缩放/位移）
   assert.match(wxss, /\.home-index-active\s*{[^}]*background:\s*#0A0A0A/);
-  assert.match(wxss, /\.home-index-active \.home-button-zh[\s\S]*?color:\s*#00B3FF/);
+  assert.match(wxss, /\.home-button\.home-index-active \.home-button-zh,[\s\S]*?color:\s*#00B3FF/);
   assert.match(wxss, /\.home-button\s*{[\s\S]*transition:\s*color 60ms linear,\s*background-color 60ms linear/);
   // 反相态只许改颜色：块内匹配（[^}]*）防跨块误命中，(?<!text-) 防 text-transform 子串误报
   assert.doesNotMatch(wxss, /\.home-index-active\s*{[^}]*(?:opacity:|scale:|(?<!text-)transform:)/);
-  assert.match(wxss, /@media \(max-height:\s*700px\)[\s\S]*flex-basis:\s*40vh/);
-  assert.match(wxss, /@media \(max-height:\s*600px\)[\s\S]*flex-basis:\s*40vh/);
+  assert.match(wxss, /\.home-button\s*{[^}]*min-height:\s*44px/);
+  assert.ok(wxss.indexOf('.home-button.home-index-active {') > wxss.indexOf('.home-button.is-glitch {'),
+    '蓝色行也要能按下反色');
   assert.match(wxss, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*transition:\s*none/);
-  assert.match(wxss, /\.home-button-text\s*{[^}]*align-items:\s*baseline[^}]*justify-content:\s*space-between/);
+  assert.match(wxss, /\.home-button-text\s*{[^}]*align-items:\s*center[^}]*justify-content:\s*space-between/);
   assert.doesNotMatch(wxss, /home-button-leader|dotted/);
   // 排版破坏 ①：不等行高、偏移打破左对齐线、部分行粗黑分割。
   // 「巨号编号」这一项已随 01–08 序号一并撤掉——破坏感现在只靠行高与偏移承担
@@ -182,7 +159,6 @@ test('home is a single-screen acid index with the eight existing actions', () =>
   assert.match(wxss, /\.home-button\.is-glitch\s*{[^}]*background:\s*#00B3FF/);
   assert.match(js, /HOME_ACTION_COUNT = 8/);
   assert.match(js, /onShow\s*\(\)\s*{[\s\S]*glitchIndex:\s*Math\.floor\(Math\.random\(\)\s*\*\s*HOME_ACTION_COUNT\)/);
-  assert.match(wxss, /\.home-format-note\s*{[^}]*color:\s*rgba\(0,0,0,0\.35\)[^}]*font-size:\s*7px[^}]*text-transform:\s*uppercase/);
   assert.doesNotMatch(wxss, /home-reminder/);
   assert.match(wxss, /\.home-colophon\s*{[^}]*grid-template-columns:\s*1fr auto 1fr[^}]*font-family:\s*"Courier New",\s*Courier/);
   assert.match(wxss, /\.home-colophon-center\s*{[^}]*text-align:\s*center/);
@@ -252,14 +228,12 @@ test('home uses licensed embedded display and pixel fonts with device-safe fallb
   assert.match(wxml, /class="home-title-zh">竞技指挥官导师<\/text>/);
   assert.match(wxss, /font-family:\s*"HomePixel",\s*"Fusion Pixel 10px Monospaced SC",\s*"Zpix",\s*ui-monospace,\s*monospace/);
   // 喊叫：超粗展示体横向拉伸变形、字距更紧；字号留边防止品牌名被右缘裁切
-  assert.match(wxss, /\.home-title-brand\s*{[\s\S]*font-family:\s*"cEDHDisplay"[\s\S]*font-size:\s*48px[\s\S]*font-weight:\s*900[\s\S]*letter-spacing:\s*-0\.06em/);
-  assert.match(wxss, /\.home-title-brand\s*{[\s\S]*-webkit-text-stroke:\s*0\.6px #FFFFFF[\s\S]*transform:\s*scaleX\(1\.18\) skewX\(-10deg\)[\s\S]*transform-origin:\s*left center/);
-  assert.match(wxss, /@media \(max-width:\s*360px\)[\s\S]*\.home-title-brand\s*{[\s\S]*font-size:\s*42px/);
-  assert.match(wxss, /@media \(max-height:\s*700px\)[\s\S]*\.home-title-brand\s*{[\s\S]*font-size:\s*42px/);
+  assert.match(wxss, /\.home-title-brand\s*{[\s\S]*font-family:\s*"cEDHDisplay"[\s\S]*font-size:\s*13\.6vw[\s\S]*font-weight:\s*900[\s\S]*letter-spacing:\s*-0\.06em/);
+  assert.match(wxss, /\.home-title-brand\s*{[\s\S]*color:\s*#0A0A0A[\s\S]*transform:\s*scaleX\(1\.18\) skewX\(-10deg\)[\s\S]*transform-origin:\s*left center/);
   assert.match(wxss, /\.home-title-zh\s*{[\s\S]*font-size:\s*18px[\s\S]*letter-spacing:\s*5px/);
   assert.match(wxss, /\.home-button-zh\s*{[\s\S]*font-weight:\s*400[\s\S]*letter-spacing:\s*3px/);
   assert.match(wxss, /\.home-button-zh\s*{[^}]*font-size:\s*20px/);
-  // 全页文字均不使用 text-shadow：注释墙、字标、中文入口、编号、题词、imprint
+  // 全页文字均不使用 text-shadow：字标、中文入口、题词、imprint
   // 一律靠字体与字重立住，一加投影就回到「发光大字」那类廉价效果。
   // 旧橙色双影配色不得复现
   assert.doesNotMatch(wxss, /text-shadow|#8A7200|#F26A1B|#8F3A05/);
@@ -275,11 +249,9 @@ test('home uses licensed embedded display and pixel fonts with device-safe fallb
   );
   assert.ok(chineseTextRules.length >= 4);
   chineseTextRules.forEach((rule) => assert.doesNotMatch(rule, /text-shadow/));
-  assert.match(wxss, /home-format-notes[^}]*font-family:\s*"Courier New",\s*Courier,\s*"Nimbus Mono PS",\s*ui-monospace,\s*monospace/);
   assert.match(wxss, /home-colophon[^}]*font-family:\s*"Courier New",\s*Courier,\s*"Nimbus Mono PS",\s*ui-monospace,\s*monospace/);
   assert.match(wxss, /home-colophon-item[^}]*font-size:\s*6px[^}]*font-weight:\s*700[^}]*font-variant-numeric:\s*tabular-nums[^}]*letter-spacing:\s*0\.5px[^}]*line-height:\s*1\.3[^}]*text-transform:\s*uppercase/);
-  assert.match(wxss, /@media \(max-height:\s*600px\)[\s\S]*home-format-note[^}]*font-size:\s*6px[^}]*letter-spacing:\s*0\.2px/);
-  assert.match(wxss, /@media \(max-height:\s*600px\)[\s\S]*home-title-brand[^}]*font-size:\s*38px/);
+  assert.match(wxss, /@media \(max-height:\s*600px\)[\s\S]*home-title-brand[^}]*font-size:\s*13vw/);
   // 斜体只许用在序号上——它是全页最小的一枚标记，右倾是为了跟同字号的英文副标题拉开。
   // 其余任何地方都不许斜：标题、中文入口、注释墙、题词、imprint 都靠字重与字距立住，
   // 而且点阵字体没有真正的斜体字面，系统只能靠切变合成，字号一大就露出锯齿
@@ -420,10 +392,10 @@ test('首页月报入口显示电光蓝的更新日期，读不到就不显示',
   assert.ok(offset > 0, '阴影要错开色块才看得见');
   assert.match(face, /position:\s*relative[\s\S]*z-index:\s*1/, '色块要压在阴影上面');
   // 这一行的文字容器会裁掉溢出：色块加错位的总高不能超过中文的行高
-  assert.match(badge, /align-self:\s*flex-start/);
+  assert.match(rule('.home-button-text'), /align-items:\s*center/);
   const zhSize = Number(rule('.home-button-zh').match(/font-size:\s*(\d+)px/)[1]);
   const padding = Number(face.match(/padding:\s*(\d+)px/)[1]);
-  assert.ok(10 + padding * 2 + offset <= zhSize, '阴影的下缘会被这一行裁掉');
+  assert.ok(10 + padding * 2 + offset * 2 <= zhSize, '阴影的下缘会被这一行裁掉');
 
   // 故障行整行变电光蓝，色块反成黑底蓝字；按下时整行反黑，色块保持电光蓝
   const glitchFace = rule('.home-button.is-glitch .home-meta-face');
@@ -876,7 +848,6 @@ test('bracket keeps its deck text, offers clipboard import, and hands off to pla
   assert.match(js, /const DECK_TEXT_STORAGE_KEY = 'bracketDeckText'/);
   assert.match(js, /const PLAYTEST_DECK_TEXT_STORAGE_KEY = 'playtestDeckText'/);
   assert.match(js, /onLoad\(\)\s*{[\s\S]*this\.restoreDeckText\(\)/);
-  assert.match(js, /handleDeckInput\(event\)\s*{[\s\S]*this\.persistDeckText\(deckText\)/);
   assert.match(js, /clearDeck\(\)\s*{[\s\S]*removeStorage\(DECK_TEXT_STORAGE_KEY\)/);
   // 清空牌表先确认，和套牌试玩的「清除现套牌」同一确认强度、同一句说明（ux-goals B、C）
   assert.match(js, /clearDeck\(\)\s*{[\s\S]{0,200}wx\.showModal\(\{[\s\S]{0,160}content:\s*'会清空输入框和已保存的牌表文本'[\s\S]{0,400}removeStorage\(DECK_TEXT_STORAGE_KEY\)/,
@@ -1350,14 +1321,9 @@ test('首页背景线场：构建期几何、纯 CSS 动效、不新增色板', 
   assert.doesNotMatch(js, /HOME_VORONOI_NODES|fieldNodes/);
 });
 
-// 2026-11-20 用户挑的两条：副标题后面加光标；注释墙涂黑的那一行改成一笔一笔写上去
-// 光标同一天先做成黑色方块，用户嫌黑色闪烁不合适，换成白色 I 型竖线
-test('首页光标是白色 I 型竖线、每秒闪一次，涂黑的那一行每次进页都写一遍', () => {
-  const vm = require('node:vm');
-  const { createRequire } = require('node:module');
+test('首页白色光标与反白副标题同高，减弱动态效果时常亮', () => {
   const wxml = fs.readFileSync(path.join(root, 'miniprogram/pages/index/index.wxml'), 'utf8');
   const wxss = fs.readFileSync(path.join(root, 'miniprogram/pages/index/index.wxss'), 'utf8');
-  const filename = path.join(root, 'miniprogram/pages/index/index.js');
   const rule = (selector) => {
     const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const found = wxss.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`));
@@ -1370,7 +1336,7 @@ test('首页光标是白色 I 型竖线、每秒闪一次，涂黑的那一行�
     return wxss.slice(start, wxss.indexOf('\n}', start) + 2);
   };
 
-  // 光标紧跟副标题、同一行；借 .home-title-zh 的字号和上边距，跟着各个屏幕断点一起缩放
+  // 光标紧跟副标题、同一行；借 .home-title-zh 的字号，跟着各个屏幕断点一起缩放
   assert.match(wxml, /<view class="home-title-zh-line">\s*<text class="home-title-zh">竞技指挥官导师<\/text>\s*<view class="home-title-zh home-cursor" aria-hidden="true"><\/view>\s*<\/view>/);
   assert.match(rule('.home-title-zh-line'), /display:\s*flex/);
   const cursor = rule('.home-cursor');
@@ -1391,71 +1357,8 @@ test('首页光标是白色 I 型竖线、每秒闪一次，涂黑的那一行�
   assert.match(blinkFrames, /0%, 100% \{ opacity: 1; \}/);
   assert.match(blinkFrames, /50% \{ opacity: 0; \}/);
 
-  // 涂黑：规则本身是终态（黑底黑字）；笔画是贴着文字盒四边的 ::after，从左往右分几下涂满，只播一次
-  const box = rule('.home-format-note.is-redacted');
-  assert.match(box, /position:\s*relative/);
-  assert.match(box, /color:\s*#0A0A0A[\s\S]*background:\s*#0A0A0A/);
-  const stroke = rule('.home-format-note.is-redacted::after');
-  assert.match(stroke, /content:\s*""[\s\S]*position:\s*absolute[\s\S]*top:\s*0[\s\S]*right:\s*0[\s\S]*bottom:\s*0[\s\S]*left:\s*0/,
-    '黑条贴着文字盒四边，不做像素定位');
-  assert.match(stroke, /background:\s*#0A0A0A/);
-  assert.match(stroke, /transform-origin:\s*left center/, '从左往右涂');
-  const strokeAnim = stroke.match(/animation:\s*home-redact-stroke ([\d.]+)s steps\((\d+), end\) ([\d.]+)s both/);
-  assert.ok(strokeAnim, '笔画分段走（steps），只播一次，播完停在涂满');
-  const strokeSeconds = Number(strokeAnim[1]);
-  const strokeSteps = Number(strokeAnim[2]);
-  const strokeDelay = Number(strokeAnim[3]);
-  assert.ok(strokeSeconds >= 0.3 && strokeSeconds <= 0.5, `笔画 ${strokeSeconds}s，用户要的是 0.4 秒左右`);
-  assert.ok(strokeSteps >= 5 && strokeSteps <= 12, '要看得出一顿一顿，又不能顿成两三大块');
-  assert.doesNotMatch(stroke, /infinite/, '只播一次');
-  const strokeFrames = keyframes('home-redact-stroke');
-  assert.match(strokeFrames, /from \{ transform: scaleX\(0\); \}/);
-  assert.match(strokeFrames, /to \{ transform: scaleX\(1\); \}/);
-  // 文字盒自己的黑底在笔画走完的那一刻才出现：渲染器不画伪元素时，这一行照样被涂黑
-  const fillAnim = box.match(/animation:\s*home-redact-fill ([\d.]+)s step-end ([\d.]+)s both/);
-  assert.ok(fillAnim, '黑底用 step-end，最后一刻才跳过去');
-  assert.equal(Number(fillAnim[1]) + Number(fillAnim[2]), strokeSeconds + strokeDelay, '黑底要和笔画同一刻到位');
-  const fillFrames = keyframes('home-redact-fill');
-  assert.match(fillFrames, /from \{ background: transparent; \}/);
-  assert.match(fillFrames, /to \{ background: #0A0A0A; \}/);
-
-  // 减弱动态效果：光标常亮，涂黑直接是终态
-  const reduced = wxss.slice(wxss.indexOf('@media (prefers-reduced-motion: reduce)'));
-  assert.match(reduced, /\.home-cursor,\s*\.home-format-note\.is-redacted,\s*\.home-format-note\.is-redacted::after\s*\{\s*animation:\s*none;/);
-
-  // 行为：每次 onShow 先清掉涂黑，渲染完再挑一行。连着两次抽中同一行，class 也摘过一次，笔画照样重播
-  const store = new Map();
-  const fakeWx = {
-    getStorageSync: (key) => (store.has(key) ? store.get(key) : ''),
-    setStorageSync: (key, value) => store.set(key, value),
-    cloud: { init() {}, callFunction: () => new Promise(() => {}) },
-  };
-  const previous = global.wx;
-  global.wx = fakeWx;
-  try {
-    let definition;
-    vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
-      Page: (value) => { definition = value; },
-      require: createRequire(filename),
-      wx: fakeWx,
-      Math: Object.assign(Object.create(Math), { random: () => 0.4 }),
-    }, { filename });
-    const writes = [];
-    const page = Object.assign(Object.create(definition), {
-      data: structuredClone(definition.data),
-      setData(patch, callback) {
-        Object.assign(this.data, patch);
-        if ('redactionLine' in patch) writes.push(patch.redactionLine);
-        if (callback) callback();
-      },
-    });
-    assert.equal(page.data.redactionLine, -1, '首帧哪行都不涂，第一次进页也要看到笔画');
-    page.onShow();
-    page.onShow();
-    assert.deepEqual(writes, [-1, 3, -1, 3], '每次进页都先清掉再涂，同一行也重播');
-  } finally {
-    global.wx = previous;
-  }
+  assert.match(rule('.home-title-zh-line'), /background:\s*#0A0A0A/);
+  assert.match(wxss, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.home-cursor\s*{\s*animation:\s*none/);
 });
 
 // 2026-09-18 第二次全页视觉审查：用户拍板三件（战情室少用操作、官方简中牌名、两页粘贴区统一），另修三处明显毛病
@@ -1654,7 +1557,8 @@ test('小控件热区：互不相碰，按 375 和 320 宽逐个核横纵 px 尺
   const S5 = tok('space-5'); const S7 = tok('space-7'); const PAGE_X = tok('page-x');
   assert.match(prop(rule(PT, '.playtest'), 'padding'), /^calc\(env\(safe-area-inset-top\) \+ var\(--cedh-space-4\)\) var\(--cedh-space-4\) /, '试玩页上、左右内边距都是 space-4');
   assert.equal(sizeOf(PT, '.playtest-board', 'gap'), S2);
-  assert.equal(sizeOf(PT, '.board-top', 'row-gap'), S2);
+  const rowGap = sizeOf(PT, '.board-top', 'row-gap');
+  const actionPadY = len(prop(rule(PT, '.board-actions'), 'padding').split(/\s+/)[0]);
   assert.equal(sizeOf(PT, '.board-left', 'gap'), S3);
   assert.equal(sizeOf(PT, '.board-actions', 'gap'), S1);
   assert.equal(sizeOf(PT, '.board-top', 'min-height'), lifeSize, '顶栏行高等于生命按钮高');
@@ -1711,12 +1615,11 @@ test('小控件热区：互不相碰，按 375 和 320 宽逐个核横纵 px 尺
   assert.equal(sizeOf(IZ, '.tool-shell', 'gap'), S5);
   budgets.forEach(([label, used, room]) => assert.ok(used <= room, `${label}：伸出 ${used}rpx，只有 ${room}rpx`));
 
-  // 按钮区折到第二行时，按钮热区往上伸会盖到生命 ±：读数区叠在上层，点按归生命 ±
-  const boardLeft = rule(PT, '.board-left');
-  assert.match(boardLeft, /position:\s*relative/);
-  assert.match(boardLeft, /z-index:\s*1;/);
-  assert.doesNotMatch(rule(PT, '.board-actions'), /z-index/);
-  assert.doesNotMatch(rule(PT, '.board-action'), /z-index/);
+  // 操作区换行时按真实行间距检查，不能靠叠放顺序牺牲任一按钮的热区
+  assert.ok(ext('lifePlus', 'bottom') + ext('token', 'top') <= rowGap + actionPadY);
+  assert.ok(ext('token', 'bottom') <= actionPadY + S2);
+  assert.ok(ext('token', 'top') + ext('token', 'bottom') <= sizeOf(PT, '.board-actions', 'row-gap'));
+  assert.equal(sizeOf(PT, '.mana-total', 'width'), totalMinW);
 
   // —— 二、真实尺寸（px）——
   const measure = (control, width) => {

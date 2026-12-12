@@ -20,9 +20,11 @@ function setKeepScreenOn(on) {
 
 Page({
   data: {
+    canUndo: false,
     cabbageEngineList: [],
     cabbageTokens: [],
     cabbageMana: { green: 0, generic: 0, treasure: 0 },
+    cabbageOn: false,
     cabbageAvail: 0,
   },
 
@@ -48,11 +50,11 @@ Page({
   },
 
   onShareAppMessage() {
-    return { title: '卷心菜对账：食物引擎产费追踪', path: '/pages/cabbage/cabbage' };
+    return { title: '卷心菜对账：食品引擎产费追踪', path: '/pages/cabbage/cabbage' };
   },
 
   onShareTimeline() {
-    return { title: '卷心菜对账：食物引擎产费追踪' };
+    return { title: '卷心菜对账：食品引擎产费追踪' };
   },
 
   syncCabbage() {
@@ -60,6 +62,7 @@ Page({
     const state = this.cabbageState;
 
     this.setData({
+      canUndo: this.cabbageHistory.length > 0,
       cabbageEngineList: cabbageConfig.engines.map((engine) => ({
         key: engine.key,
         name: engine.name,
@@ -74,7 +77,8 @@ Page({
         showTap: tokenNeedsTap(token.key, engines),
       })),
       cabbageMana: calculateMana(state, engines),
-      cabbageAvail: cabbageAvailable(state),
+      cabbageOn: engines.cabbage,
+      cabbageAvail: engines.cabbage ? cabbageAvailable(state) : 0,
     });
   },
 
@@ -99,6 +103,7 @@ Page({
   },
 
   cabbageCast() {
+    if (!this.cabbageEngines.cabbage) return;
     this.commitCabbage((state) => castTokens(state, this.cabbageEngines));
   },
 
@@ -118,6 +123,7 @@ Page({
   },
 
   cabbageActivate() {
+    if (!this.data.cabbageAvail) return;
     this.commitCabbage((state) => cabbageActivate(state));
   },
 

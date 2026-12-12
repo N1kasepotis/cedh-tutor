@@ -177,6 +177,11 @@
   font-size: var(--cedh-text-14);
 }
 
+.izzet-footer .text-button.disabled {
+  color: var(--cedh-text-faint);
+  opacity: 0.65;
+}
+
 /* 撤销 / 新回合只有一行字高，没有边框。上边伸 30rpx，上方是掷硬币读数，不可点；下边伸 44rpx 进页面下内边距；
    左右各伸 30rpx。 */
 .izzet-footer .text-button::after {

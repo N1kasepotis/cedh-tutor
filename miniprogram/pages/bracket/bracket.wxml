@@ -21,7 +21,7 @@
           >粘贴</view>
           <view
             class="clear-link"
-            wx:if="{{deckText && !analyzing}}"
+            wx:if="{{(deckText || storageWarning) && !analyzing}}"
             aria-role="button"
             aria-label="清空当前牌表"
             hover-class="pressable-active"
@@ -44,7 +44,7 @@
           ></textarea>
         </view>
 
-        <view class="input-limit-note warning" wx:if="{{inputWarning}}">{{inputWarning}}</view>
+        <view class="input-limit-note warning" wx:if="{{inputWarning || storageWarning}}">{{inputWarning || storageWarning}}</view>
 
         <button
           class="primary-button analyze-button {{canAnalyze ? 'is-ready' : 'is-idle'}} {{analyzing ? 'is-analyzing' : ''}}"

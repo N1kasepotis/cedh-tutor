@@ -193,13 +193,21 @@ function decorateResult(result, commanders) {
   };
 }
 
+function deckInputState(deckText) {
+  // 跟解析器一样统计物理行，包含空行和末尾换行
+  const tooManyLines = deckText.split(/\r\n?|\n/, MAX_DECK_LINES + 1).length > MAX_DECK_LINES;
+  let inputWarning = '';
+  if (deckText.length > MAX_DECK_CHARS) inputWarning = `最多输入 ${MAX_DECK_CHARS} 个字符`;
+  else if (tooManyLines) inputWarning = `最多分析 ${MAX_DECK_LINES} 行，请精简后重试`;
+  return { deckText, inputWarning, canAnalyze: Boolean(deckText.trim()) && !inputWarning };
+}
+
 Page({
   data: {
-    deckText: '',
-    canAnalyze: false,
+    ...deckInputState(''),
     result: null,
     heroArtHidden: false,
-    inputWarning: '',
+    storageWarning: '',
     analyzing: false,
     analyzeProgress: '',
     canSkipMetadata: false,
@@ -219,19 +227,24 @@ Page({
       validate: (value) => typeof value === 'string',
     });
     if (!stored.value) return;
-    const deckText = stored.value.slice(0, MAX_DECK_CHARS);
-    this.setData({ deckText, canAnalyze: Boolean(deckText.trim()) });
+    this.setData(deckInputState(stored.value));
   },
 
-  persistDeckText(deckText) {
-    if (!String(deckText || '').trim()) {
-      removeStorage(DECK_TEXT_STORAGE_KEY);
-      return;
-    }
-    writeStorage(DECK_TEXT_STORAGE_KEY, String(deckText).slice(0, MAX_DECK_CHARS), {
-      schemaVersion: DECK_TEXT_SCHEMA_VERSION,
-      validate: (value) => typeof value === 'string',
+  updateDeckInput(input) {
+    const { deckText } = input;
+    const hasText = Boolean(deckText.trim());
+    const saved = hasText
+      ? writeStorage(DECK_TEXT_STORAGE_KEY, deckText, {
+        schemaVersion: DECK_TEXT_SCHEMA_VERSION,
+        validate: (value) => typeof value === 'string',
+      })
+      : removeStorage(DECK_TEXT_STORAGE_KEY);
+    this.setData({
+      ...input,
+      storageWarning: saved.ok ? '' : (hasText ? '未能保存到本机' : '本机旧牌表未删除'),
+      analyzing: false,
     });
+    return saved.ok;
   },
 
   // 显式按钮而不是进页面偷读：微信读剪贴板会弹系统提示，静默读既惊吓又踩隐私准则
@@ -239,21 +252,21 @@ Page({
     if (this.data.analyzing) return;
     wx.getClipboardData({
       success: (clipboard) => {
-        const text = String((clipboard && clipboard.data) || '');
-        const lineCount = text.replace(/\r\n?/g, '\n').split('\n')
-          .filter((line) => line.trim()).length;
+        if (this.data.analyzing || this.data.result) return;
+        const text = String((clipboard && clipboard.data) || '').replace(/\r\n?/g, '\n');
+        const input = deckInputState(text);
+        if (input.inputWarning) {
+          wx.showToast({ title: input.inputWarning, icon: 'none' });
+          return;
+        }
+        const lineCount = text.split('\n').filter((line) => line.trim()).length;
         if (lineCount < CLIPBOARD_DECK_MIN_LINES) {
           wx.showToast({ title: '剪贴板里没有找到牌表', icon: 'none' });
           return;
         }
-        const deckText = text.slice(0, MAX_DECK_CHARS);
-        this.setData({
-          deckText,
-          inputWarning: '',
-          canAnalyze: Boolean(deckText.trim()),
-        });
-        this.persistDeckText(deckText);
-        wx.showToast({ title: `已导入 ${lineCount} 行`, icon: 'none' });
+        if (this.updateDeckInput(input)) {
+          wx.showToast({ title: `已导入 ${lineCount} 行`, icon: 'none' });
+        }
       },
       fail: () => wx.showToast({ title: '读取剪贴板失败', icon: 'none' }),
     });
@@ -291,25 +304,15 @@ Page({
   },
 
   handleDeckInput(event) {
-    const deckText = event.detail.value;
-    const lineCount = String(deckText || '').replace(/\r\n?/g, '\n').split('\n').length;
-    const inputWarning = lineCount > MAX_DECK_LINES
-      ? `最多分析 ${MAX_DECK_LINES} 行，请精简后重试`
-      : '';
     if (this.data.analyzing) this.analysisRequestId = (this.analysisRequestId || 0) + 1;
-    this.setData({
-      deckText,
-      inputWarning,
-      canAnalyze: Boolean(String(deckText || '').trim()) && !inputWarning,
-      analyzing: false,
-    });
-    this.persistDeckText(deckText);
+    this.updateDeckInput(deckInputState(event.detail.value));
   },
 
   analyzeDeck() {
     if (this.data.analyzing) return;
-    if (!String(this.data.deckText || '').trim()) {
-      wx.showToast({ title: '请先粘贴英文牌表', icon: 'none' });
+    const input = deckInputState(this.data.deckText);
+    if (!input.canAnalyze) {
+      wx.showToast({ title: input.inputWarning || '请先粘贴英文牌表', icon: 'none' });
       return;
     }
 
@@ -419,7 +422,7 @@ Page({
   // 也和它同一套失败处理：本机存的牌表删掉了才清界面。删失败时界面原样保留并提示，
   // 否则输入框看着空了，下次进页又从本机读回旧牌表。
   clearDeck() {
-    if (!this.data.deckText) return;
+    if (!this.data.deckText && !this.data.storageWarning) return;
     wx.showModal({
       title: '清空牌表',
       content: '会清空输入框和已保存的牌表文本',
@@ -433,10 +436,9 @@ Page({
         }
         this.analysisRequestId = (this.analysisRequestId || 0) + 1;
         this.setData({
-          deckText: '',
-          canAnalyze: false,
+          ...deckInputState(''),
           result: null,
-          inputWarning: '',
+          storageWarning: '',
           analyzing: false,
         });
       },

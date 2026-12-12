@@ -23,18 +23,6 @@
 
   <view class="home-content">
     <view class="home-hero" style="padding-top: {{homeNavClearancePx}}px;">
-      <view class="home-format-notes" aria-label="Commander format annotations">
-        <text class="home-format-note {{redactionLine === 0 ? 'is-redacted' : ''}}">RULE 903 DEFINES EDH AS MULTIPLAYER COMMANDER</text>
-        <text class="home-format-note home-format-note-next {{redactionLine === 1 ? 'is-redacted' : ''}}">EVERY DECK PLAYS 100 SINGLETON CARDS</text>
-        <text class="home-format-note home-format-note-next {{redactionLine === 2 ? 'is-redacted' : ''}}">EVERY PLAYER STARTS THE GAME AT 40 LIFE</text>
-        <text class="home-format-note home-format-para {{redactionLine === 3 ? 'is-redacted' : ''}}">CEDH PLAYS THE SAME RULES AT FULL POWER</text>
-        <text class="home-format-note home-format-note-next {{redactionLine === 4 ? 'is-redacted' : ''}}">PODS OF FOUR RACE ON FAST MANA AND TUTORS</text>
-        <text class="home-format-note home-format-note-next {{redactionLine === 5 ? 'is-redacted' : ''}}">MOST GAMES END BETWEEN TURN 2 AND TURN 6</text>
-        <text class="home-format-note home-format-para {{redactionLine === 6 ? 'is-redacted' : ''}}">EVERY SEAT PLAYS TO WIN AND NO ONE APOLOGIZES</text>
-        <text class="home-format-note home-format-note-next {{redactionLine === 7 ? 'is-redacted' : ''}}">ALLIANCES FOLLOW THREAT NOT FRIENDSHIP</text>
-        <text class="home-format-note home-format-note-next {{redactionLine === 8 ? 'is-redacted' : ''}}">PROXIES ARE WELCOME AT MOST TABLES</text>
-      </view>
-
       <view class="home-title-block">
         <text class="home-title-brand">cEDH Tutor</text>
         <view class="home-title-zh-line">
@@ -103,9 +91,10 @@
           <text class="home-button-en">META TIER LIST</text>
         </view>
       </view>
+      <text class="home-edge-tagline" aria-hidden="true">PLAY TO WIN | PLAY FOR THE GAME</text>
     </view>
 
-    <view class="home-community-entry" aria-role="button" aria-label="EDH hub" hover-class="home-community-active" bindtap="goCommunity">
+    <view class="home-community-entry" aria-role="button" aria-label="EDH hub，名片、禁牌、条约、练习" hover-class="home-community-active" bindtap="goCommunity">
       <text>EDH hub</text><text>名片 / 禁牌 / 条约 / 练习 →</text>
     </view>
     <view class="home-colophon" aria-label="版次与授权信息">
@@ -114,6 +103,4 @@
       <text class="home-colophon-item home-colophon-right">SCRYFALL API</text>
     </view>
   </view>
-
-  <text class="home-edge-tagline" aria-hidden="true">PLAY TO WIN | PLAY FOR THE GAME</text>
 </view>

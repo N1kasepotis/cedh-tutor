@@ -14,6 +14,7 @@ function setKeepScreenOn(on) {
 
 Page({
   data: {
+    canUndo: false,
     izzetEngineList: [],
     storm: createStormState(),
   },
@@ -51,6 +52,7 @@ Page({
     const engines = this.izzetEngines;
 
     this.setData({
+      canUndo: this.stormHistory.length > 0,
       izzetEngineList: izzetStormConfig.engines.map((engine) => ({
         key: engine.key,
         name: engine.name,
