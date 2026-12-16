@@ -2,6 +2,7 @@ const {
   parseBracketDeck,
   evaluateBracket,
   buildBracketSummary,
+  officialBracket,
   MAX_DECK_CHARS,
   MAX_DECK_LINES,
 } = require('../../utils/bracket');
@@ -48,18 +49,27 @@ function reasonRoleLabel(item) {
   return item.minimumBracket >= 3 ? `强度区间 B${item.minimumBracket}` : '强度信号';
 }
 
-// 判定链条：下限 → 结构强度 → 数据辅助 → 竞技特征（B4.5 准竞技 / B5 竞技）
+// 判定链条：下限 → 结构强度 → 数据辅助 → 竞技特征（B5 的准竞技或 cEDH）
 function buildVerdictSteps(result) {
   const steps = [];
   const pushStep = (label, bracket, changed) => steps.push({
     label,
-    code: `B${bracket}`,
+    code: `B${officialBracket(bracket)}`,
     changed: Boolean(changed),
   });
-  pushStep('内容基线', result.floorBracket, false);
-  pushStep('结构强度', result.assignedWithoutMetrics, result.assignedWithoutMetrics > result.floorBracket);
-  pushStep('数据辅助', result.assignedBeforePromotion,
-    result.assignedBeforePromotion > result.assignedWithoutMetrics);
+  if (result.floorBracket >= 5) {
+    // 结构和数据两步最高到 B4，内容基线到了 B5 就是它定的档：先写构筑自己的强度，再写基线
+    const structure = Math.max(2, result.structuralStrengthBracket);
+    const supported = Math.max(2, result.strengthBracket);
+    pushStep('结构强度', structure, false);
+    pushStep('数据辅助', supported, supported > structure);
+    pushStep('内容基线', 5, true);
+  } else {
+    pushStep('内容基线', result.floorBracket, false);
+    pushStep('结构强度', result.assignedWithoutMetrics, result.assignedWithoutMetrics > result.floorBracket);
+    pushStep('数据辅助', result.assignedBeforePromotion,
+      result.assignedBeforePromotion > result.assignedWithoutMetrics);
+  }
   if (result.competitivePromoted) pushStep('竞技特征', result.competitiveBracket, true);
   if (result.expensivePoolPromoted) pushStep('主将池', 5, true);
   return steps;
@@ -157,17 +167,17 @@ function decorateResult(result, commanders) {
 
   const summary = normalizeBracketPageCopy(buildBracketSummary(result, parseErrorRows.length));
   const bandPosition = result.bandPosition || null;
-  // B4.5 与 B5 竞技档不做区间定位（bandPosition.deferred）：不渲染档位下方的偏弱/中等/偏强行
+  // B5 不做区间定位（bandPosition.deferred）：档位下方不写偏弱/中等/偏强，改写它为什么在 B5
   const bandPositioned = Boolean(bandPosition && !bandPosition.deferred && bandPosition.tier);
 
   return {
     ...result,
-    bandPositionZh: bandPositioned ? bandPosition.zh : '',
-    bandPositionClass: bandPositioned ? `band-${bandPosition.tier}` : '',
+    bandPositionZh: bandPositioned ? bandPosition.zh : (result.unlimitedTierZh || ''),
+    bandPositionClass: bandPositioned ? `band-${bandPosition.tier}` : (result.unlimitedTierZh ? 'band-high' : ''),
     bandPositionMetricText: bandPositioned ? bandPosition.metricText : '',
-    bracketCode: `B${result.assignedBracket}`,
-    // 小数档位（B4.5）不能直接进 CSS 类名，点号替换为连字符
-    tierClass: `bracket-tier-${String(result.assignedBracket).replace('.', '-')}`,
+    bracketCode: `B${officialBracket(result.assignedBracket)}`,
+    // 颜色分得比官方档位细：cEDH 一套，B5 的另外两段（准竞技、超出 B4 上限）共用一套
+    tierClass: result.unlimitedTier && result.unlimitedTier !== 'cedh' ? 'bracket-tier-4-5' : `bracket-tier-${officialBracket(result.assignedBracket)}`,
     resultKicker: result.provisional ? '暂定档位' : '建议档位',
     floorCode: `B${result.floorBracket}`,
     confidenceLabel: CONFIDENCE_LABELS[result.confidence] || '低',

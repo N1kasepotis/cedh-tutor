@@ -7,12 +7,15 @@ const {
 const {
   BRACKET_MANIFEST,
   BRACKET_LABELS,
+  UNLIMITED_TIERS,
   BAND_POSITION_CONFIG,
   GAME_CHANGERS,
+  GAME_CHANGER_CATEGORIES,
   BANNED_CARDS,
   BANNED_AS_COMPANION,
   MASS_LAND_DENIAL,
   EXTRA_TURNS,
+  DOUBLE_EXTRA_TURNS,
   SIGNAL_GROUPS,
   TOP_COMBO_FAMILIES,
   KNOWN_COMBOS,
@@ -664,7 +667,7 @@ function signalBand(signals) {
   const command = counts.commandZoneEngine || 0;
   // 免费互动是反应性/保护性的：它护住一套打法，本身不构成打法。因此单独的替费密度不足以
   // 独立进 B4（optimized/高强度需要主动牌力）——只在与主动信号搭配时（fast≥2 & tutors≥3 &
-  // free≥2）计入 B4，或经主宰牌张数下限（官方 3 张规则）进档。Stax 是主动控制轴，
+  // free≥2）计入 B4，或经变局牌张数下限（官方 3 张和 6 张两道线）进档。Stax 是主动控制轴，
   // denial≥4 仍可独立 B4。参见四支柱门槛里「锋利度」同样是必要非充分。
   if (fast >= 4
     || tutors >= 5
@@ -672,7 +675,7 @@ function signalBand(signals) {
     || (fast >= 2 && tutors >= 3 && free >= 2)
     || (command >= 1 && fast >= 3 && tutors >= 3)) return 4;
 
-  // 一两张替费仍算「升级」结构信号（B3），与官方 1–3 张主宰牌→B3 强化对齐；
+  // 一两张替费仍算「升级」结构信号（B3），与官方 1 到 3 张变局牌进 B3 对齐；
   // 但不再让纯替费密度独自冲到 B4。
   if (fast >= 2
     || tutors >= 3
@@ -753,19 +756,10 @@ function comboHardMinimum(combo) {
   if (Number.isInteger(combo.hardMinimum)) return combo.hardMinimum;
   if (combo.cards.length !== 2) return 0;
 
-  // hardMinimum 是历史字段名：这里保存工具保守基线，不是官方硬性规则。
-  // Spellbook 标签是定性指南；配对命中还需要检查启动资源、战场状态与额外组件。
-  const known = spellbookBracketFor(combo.cards, canonicalCardKey);
-  // 本工具保守地建议 B3 起；这不证明该配对可以在当前牌表中完成循环。
-  if (known) return Math.max(known, 3);
-
-  // 库里没有的退回原启发式，但下限从 2 提到 3——同一条官方定义，
-  // 不该因为库里查不到就放宽。
-  //
-  // 这条分支**当前不可达**：bracket.suite.js 有一条门禁要求手工库的每一对
-  // 两卡条目都在快照里，所以上面那个 known 永远非零。留着是给将来用的——
-  // 手工库加了上游还没收录的变体时，它得有个说得通的兜底。
-  return combo.speed === 'early' ? 4 : 3;
+  // 2026-12-14 起 B1 到 B3 都不许有两张牌就形成循环、锁场或获胜的组合技，所以两卡配对最低 B4。
+  // 官方只算有意带进来的组合技，配对命中也还要看启动资源和战场状态，依据里写明这两点。
+  // Spellbook 的标签比 B4 高就跟它的；查不到的配对按同一条官方规则兜底，不因为库里没有就放宽。
+  return Math.max(spellbookBracketFor(combo.cards, canonicalCardKey) || 0, 4);
 }
 
 function metadataManaValue(name, metadataResult) {
@@ -926,7 +920,7 @@ function bandApproachToBFive(counts, combos, signals) {
   };
 }
 
-// 超出 B5 竞技强度阈值的余量（B4.5 与 B5 的升档门槛）。
+// 超出竞技强度阈值的余量（B5 里准竞技和 cEDH 的分界）。
 function bandCompetitiveSurplus(counts, combos) {
   const speedSurplus = combos.reduce((best, combo) => {
     return Math.max(best, combo.speed === 'early' ? 0.5 : 0);
@@ -947,7 +941,7 @@ function bandCompetitiveSurplus(counts, combos) {
 // 分数只复用档位判定本身的信号轴（阈值与 signalBand / hasCompetitiveSignalDensity 一一对应）：
 // B1–B3 = 向上一档判定门槛的推进度累计（accumulationSpan 归一），
 // B4 = B5 四项必要条件平均达成度的平方（联合满足的接近程度）。
-// B4.5 与 B5 暂不区分：竞技档内强弱取决于赛事 meta 表现，结构信号不足以支撑可信排序。
+// B5 的三段都不再细分：竞技构筑的强弱取决于赛事 meta 表现，结构信号不足以支撑可信排序。
 // 离线路径同样可算，不依赖元数据。
 function computeBandPosition({
   assignedBracket,
@@ -955,6 +949,7 @@ function computeBandPosition({
   detectedComboFamilies,
   detectedComboPatterns,
   extraTurns,
+  unlimitedTier,
 }) {
   const bandCounts = bandSignalCounts(signals);
   const fast = bandCounts.fast;
@@ -969,12 +964,15 @@ function computeBandPosition({
   const config = BAND_POSITION_CONFIG;
 
   if (assignedBracket >= 4.5) {
-    // B5 是有真实赛事 meta 的竞技档，说明为何不细分；B4.5 准竞技是 B4 与 cEDH 之间的过渡、无对应 meta，一句带过不赘述。
+    // cEDH 有真实赛事环境，说明为何不细分；准竞技和超出上限的两段没有对应赛事环境，一句带过不赘述。
     // 不承诺「日后接入 meta 后提供」：环境梯度是署名的人工编辑判断，把它注入确定性分类器
     // 会毁掉判定链的可审计性，也会让同一副牌的档位随第三方编辑改动而变。两者刻意保持解耦。
-    const evidenceText = assignedBracket === 5
-      ? 'B5 竞技档内的强弱区分取决于赛事 meta 表现（对局数据、席位胜率与常见配置对照），结构信号不足以支撑可信排序，本工具不对该档内部排序'
-      : 'B4.5 准竞技是 B4 与 cEDH 之间的过渡，档内不再细分强弱';
+    const tier = unlimitedTier || (assignedBracket === 5 ? 'cedh' : 'fringe');
+    const evidenceText = {
+      cedh: 'cEDH 构筑的强弱取决于赛事环境表现（对局数据、席位胜率与常见配置对照），结构信号不足以支撑可信排序，本工具不对该段内部排序',
+      fringe: '准竞技在 B4 高强度与 cEDH 之间，段内不再细分强弱',
+      rules: '因超出 B4 的官方上限进入 B5，段内不再细分强弱',
+    }[tier];
     return {
       tier: null,
       zh: '',
@@ -1085,6 +1083,15 @@ function computeBandPosition({
   };
 }
 
+// 官方只有五档。工具内部用 4.5 记准竞技，对外都是 B5
+function officialBracket(bracket) {
+  return Number(bracket) >= 4.5 ? 5 : Number(bracket);
+}
+
+const FAST_MANA_GAME_CHANGERS = new Set(
+  GAME_CHANGER_CATEGORIES.find((category) => category.id === 'fastMana').cards,
+);
+
 function evaluateBracket(parsed, options = {}) {
   const index = buildCardIndex(parsed.cards || []);
   const gameChangers = findTaggedCards(index, GAME_CHANGERS);
@@ -1154,43 +1161,59 @@ function evaluateBracket(parsed, options = {}) {
   let floorBracket = 1;
 
   if (gameChangers.length) {
-    const minimum = gameChangers.length > 3 ? 4 : 3;
+    const fastMana = gameChangers.filter((name) => FAST_MANA_GAME_CHANGERS.has(name));
+    const overFour = gameChangers.length > 6 || fastMana.length > 3;
+    const overThree = gameChangers.length > 3 || fastMana.length > 0;
+    const minimum = overFour ? 5 : (overThree ? 4 : 3);
+    let reason = 'B1 和 B2 不用变局牌';
+    if (gameChangers.length > 6) reason = 'B4 最多 6 张变局牌';
+    else if (overFour) reason = 'B4 最多 3 张快速法术力永久物';
+    else if (fastMana.length) reason = 'B3 不许有快速法术力永久物';
+    else if (overThree) reason = 'B3 最多 3 张变局牌';
+    const fastManaCount = fastMana.length < gameChangers.length ? `${fastMana.length} 张` : '';
+    const fastManaNote = fastMana.length ? `（${fastManaCount}快速法术力永久物）` : '';
     floorBracket = Math.max(floorBracket, minimum);
     evidence.push(buildEvidence(
-      gameChangers.length > 3 ? 'GAME_CHANGER_OVER_LIMIT' : 'GAME_CHANGER_PRESENT',
+      overFour ? 'GAME_CHANGER_OVER_B4' : (overThree ? 'GAME_CHANGER_OVER_LIMIT' : 'GAME_CHANGER_PRESENT'),
       'rule',
       gameChangers,
-      `${gameChangers.length} 张主宰牌`,
-      gameChangers.length > 3
-        ? '超过 B3 强化的 3 张基线，内容基线进入 B4 优化。'
-        : 'B2 核心不使用主宰牌，内容基线进入 B3 强化。',
+      // 快速法术力永久物的线比总张数更严，写进标题，免得只看到 1 张变局牌却是 B4
+      `${gameChangers.length} 张变局牌${fastManaNote}`,
+      `${reason}，最低 B${minimum}`,
       minimum,
     ));
   }
 
   if (massLandDenial.length) {
-    floorBracket = Math.max(floorBracket, 4);
+    floorBracket = Math.max(floorBracket, 5);
     evidence.push(buildEvidence(
       'MASS_LAND_DENIAL',
       'rule',
       massLandDenial,
       '大规模炸地与锁地',
-      '检测到大规模摧毁或锁住土地的牌（Mass Land Denial），基线只适合 B4 优化及以上。',
-      4,
+      'B1 到 B4 都不许大规模摧毁或锁住土地（Mass Land Denial），最低 B5',
+      5,
     ));
   }
 
   if (extraTurns.length) {
-    floorBracket = Math.max(floorBracket, 2);
+    // 官方问的是打不打算拿不止一个额外回合，给的简便判断是一副牌最多带一张。
+    // Time Stretch 一张就给两个，单带一张也超了
+    const doubleTurns = extraTurns.filter((name) => DOUBLE_EXTRA_TURNS.includes(name));
+    const overOne = extraTurns.length + doubleTurns.length > 1;
+    const overReason = extraTurns.length > 1
+      ? '带两张以上一般就超了'
+      : `${doubleTurns.join('、')} 一张就给两个`;
+    if (overOne) floorBracket = Math.max(floorBracket, 4);
     evidence.push(buildEvidence(
       'EXTRA_TURN_CARD',
-      'rule',
+      overOne ? 'rule' : 'context',
       extraTurns,
       `${extraTurns.length} 张额外回合牌`,
-      extraTurns.length >= 3
-        ? '数量较高，需在对局前说明是否会连续或循环额外回合。'
-        : 'B1 主题展示基线不使用额外回合牌。',
-      2,
+      overOne
+        ? `B1 到 B3 最多打算拿一个额外回合，${overReason}，最低 B4`
+        : 'B1 到 B3 可以带一张，前提是不打算反复使用它',
+      overOne ? 4 : 0,
     ));
   }
 
@@ -1201,7 +1224,7 @@ function evaluateBracket(parsed, options = {}) {
       ? `，牌张法术力值 ${combo.assemblyBreakdown.join('+')}，启动另需满足牌张条件`
       : '';
     const comboKind = minimum ? '双卡组合技配对' : '组合技配方';
-    const tail = minimum ? `工具基线为 B${minimum}` : '参与工具估档';
+    const tail = minimum ? `B1 到 B3 不许有意带两卡组合技，最低 B${minimum}` : '参与工具估档';
     const detail = `命中${comboKind}，满足条件可产生${combo.result}${thresholdText}，${tail}`;
     if (minimum) floorBracket = Math.max(floorBracket, minimum);
     evidence.push(buildEvidence(
@@ -1228,20 +1251,20 @@ function evaluateBracket(parsed, options = {}) {
   // 长尾组合技收敛成**一条**证据，不是每命中一条就写一行。
   // 一副 cEDH 牌能命中二三十条，逐条铺开会把判定依据冲垮，用户看到的是一面墙而不是理由。
   const spellbookMinimum = detectedSpellbookCombos.reduce(
-    // 使用 Spellbook 定性标签和本工具的保守 B3 基线，不作为官方分类证明。
-    (maximum, combo) => Math.max(maximum, Math.max(Number(combo.bracket) || 1, 3)),
+    // 同一条官方规则：B1 到 B3 不许有意带两卡组合技
+    (maximum, combo) => Math.max(maximum, Math.max(Number(combo.bracket) || 1, 4)),
     0,
   );
   if (detectedSpellbookCombos.length) {
     // 至多两组，分类跟随自己的配对；长牌名时减少举例，不截断名称。
     const shown = detectedSpellbookCombos.slice(0, 2);
     const describe = (items) => {
-      const listed = items.map((combo) => `${combo.cards.join(' ＋ ')}（${combo.label}）`).join('；');
+      const listed = items.map((combo) => `${combo.cards.join(' ＋ ')}（${combo.label}）`).join('、');
       const omitted = detectedSpellbookCombos.length - items.length;
       const examples = listed
-        ? listed + (omitted ? `；另有 ${omitted} 组未列出` : '')
+        ? listed + (omitted ? `，另有 ${omitted} 组未列出` : '')
         : `共 ${omitted} 组配方，名称未列出`;
-      return `${examples}。工具基线 B${spellbookMinimum}；需核对启动资源与额外条件`;
+      return `${examples}。B1 到 B3 不许有意带两卡组合技，最低 B${spellbookMinimum}，是否成立需核对启动条件`;
     };
     let detail = describe(shown);
     while (detail.length >= 150 && shown.length) {
@@ -1352,15 +1375,13 @@ function evaluateBracket(parsed, options = {}) {
       signalStrengthBracket,
     ));
   }
-  if (extraTurnStrengthBracket >= 3) {
+  if (extraTurnStrengthBracket === 4) {
     evidence.push(buildEvidence(
       'EXTRA_TURN_DENSITY',
       'strength',
       extraTurns,
-      extraTurnStrengthBracket === 4 ? '高密度额外回合' : '多张额外回合',
-      extraTurnStrengthBracket === 4
-        ? '数量已超出“少量且不连续”的低档体验基线，建议 B4 优化。'
-        : '多张额外回合会提高连续施放的一致性，建议至少 B3 强化。',
+      '高密度额外回合',
+      '数量远多于一张，构筑本身就围绕连续额外回合，强度判断落在 B4 高强度',
       extraTurnStrengthBracket,
     ));
   }
@@ -1451,7 +1472,7 @@ function evaluateBracket(parsed, options = {}) {
     Math.max(floorBracket, strengthBracket, automaticBase), 4,
   );
   // 竞技升档：结构判定先落在 B4、B5 必要条件的联合接近度超过区间「偏强」线，且具备完整
-  // 竞技特征才离开 B4；再看超出竞技强度阈值的余量——余量越过 B5 基准判 B5，否则归 B4.5 准竞技。
+  // 竞技特征才离开 B4 进 B5，再看超出竞技强度阈值的余量，越过基准算 cEDH，没越过算准竞技（内部值 4.5）。
   // 韧性轴色彩中立（免费反击 / Stax / 统帅区引擎 / 冗余皆可），不偏向蓝色。
   const promotionCounts = bandSignalCounts(signals);
   const promotionCombos = detectedComboFamilies.concat(detectedComboPatterns);
@@ -1468,9 +1489,13 @@ function evaluateBracket(parsed, options = {}) {
   const competitiveBracket = competitivePromoted
     ? (clearCompetitiveSurplus ? 5 : 4.5)
     : assignedBeforePromotion;
+  // 超出 B4 官方上限的牌表只能进 B5，这和构筑有没有达到竞技密度是两回事
+  const unlimitedTier = competitivePromoted
+    ? (clearCompetitiveSurplus ? 'cedh' : 'fringe')
+    : (floorBracket >= 5 ? 'rules' : '');
   const fastManaCardCount = promotionCounts.fast;
   const expensivePoolPromoted = false; // 保留结果结构供旧页面兼容
-  const assignedBracket = competitiveBracket;
+  const assignedBracket = unlimitedTier === 'rules' ? 5 : competitiveBracket;
   const curveInfluenced = assignedWithCurve > assignedWithoutMetrics;
   const efficiencyInfluenced = assignedWithEfficiency > assignedWithoutMetrics;
   const cohesionInfluenced = assignedWithCohesion > assignedWithoutMetrics;
@@ -1484,9 +1509,9 @@ function evaluateBracket(parsed, options = {}) {
     if (!competitivePromoted) {
       competitiveDetail = '快速法术力、高效导师与抗干扰韧性（免费互动、Stax、统帅区引擎或冗余任一）同时达到竞技密度，并且有早期组合技或足够集中的多轴构筑，但结构判定未落在 B4，不触发竞技升档';
     } else if (clearCompetitiveSurplus) {
-      competitiveDetail = `快速法术力、高效导师与抗干扰韧性（免费互动、Stax、统帅区引擎或冗余任一）同时达到竞技密度，并且有早期组合技或足够集中的多轴构筑，超出竞技强度阈值的余量 ${surplusPercent}% 越过 B5 基准（${surplusLinePercent}%）`;
+      competitiveDetail = `快速法术力、高效导师与抗干扰韧性（免费互动、Stax、统帅区引擎或冗余任一）同时达到竞技密度，并且有早期组合技或足够集中的多轴构筑，超出竞技强度阈值的余量 ${surplusPercent}% 越过 cEDH 基准（${surplusLinePercent}%）`;
     } else {
-      competitiveDetail = `快速法术力、高效导师与抗干扰韧性（免费互动、Stax、统帅区引擎或冗余任一）同时达到竞技密度，并且有早期组合技或足够集中的多轴构筑，但超出竞技强度阈值的余量约 ${surplusPercent}%，未达 B5 基准（${surplusLinePercent}%），归入 B4.5 准竞技`;
+      competitiveDetail = `快速法术力、高效导师与抗干扰韧性（免费互动、Stax、统帅区引擎或冗余任一）同时达到竞技密度，并且有早期组合技或足够集中的多轴构筑，但超出竞技强度阈值的余量约 ${surplusPercent}%，未达 cEDH 基准（${surplusLinePercent}%），归入 B5 的准竞技段`;
     }
     evidence.push(buildEvidence(
       'COMPETITIVE_SIGNAL_DENSITY',
@@ -1494,7 +1519,7 @@ function evaluateBracket(parsed, options = {}) {
       contributingSignals.reduce((cards, signal) => cards.concat(signal.cards), []),
       '竞技构筑特征',
       competitiveDetail,
-      competitivePromoted ? competitiveBracket : 0,
+      competitivePromoted ? officialBracket(competitiveBracket) : 0,
     ));
   }
   if (!evidence.some((item) => item.kind === 'rule' || item.kind === 'strength')) {
@@ -1587,7 +1612,7 @@ function evaluateBracket(parsed, options = {}) {
   if (competitivePromoted
     && Math.abs(competitiveSurplus.score - BAND_POSITION_CONFIG.promotion.b5SurplusMin)
       <= BAND_POSITION_CONFIG.promotion.b5SurplusBand) {
-    confidenceIssues.push('超出竞技强度阈值的余量贴近 B5 基准，少量高效单卡的增减可能改变 B4.5 与 B5 的细分');
+    confidenceIssues.push('超出竞技强度阈值的余量贴近 cEDH 基准，少量高效单卡的增减可能改变准竞技和 cEDH 的细分');
   }
   const confidence = !structurallyComplete || recognizedTriggerKeys.size === 0
     ? 'low'
@@ -1598,13 +1623,14 @@ function evaluateBracket(parsed, options = {}) {
     detectedComboFamilies,
     detectedComboPatterns,
     extraTurns,
+    unlimitedTier,
   });
   evidence.push(buildEvidence(
     'BAND_POSITION',
     'context',
     [],
     bandPosition.deferred
-      ? `区间定位：B${assignedBracket} 暂不区分`
+      ? `区间定位：B5 ${UNLIMITED_TIERS[unlimitedTier].zh}，暂不区分`
       : `区间定位：B${assignedBracket} ${bandPosition.zh}`,
     bandPosition.evidenceText,
     0,
@@ -1619,11 +1645,14 @@ function evaluateBracket(parsed, options = {}) {
       : '牌表结构完整，数据覆盖达标，已识别的构筑信号符合工具阈值，不代表已经验证实战强度',
     0,
   ));
-  const label = BRACKET_LABELS[assignedBracket];
+  const label = BRACKET_LABELS[officialBracket(assignedBracket)];
   const floorLabel = BRACKET_LABELS[floorBracket];
 
   return {
     assignedBracket,
+    officialBracket: officialBracket(assignedBracket),
+    unlimitedTier,
+    unlimitedTierZh: unlimitedTier ? UNLIMITED_TIERS[unlimitedTier].zh : '',
     assignedWithoutMetrics,
     assignedBeforePrice,
     assignedBeforePromotion,
@@ -1699,11 +1728,21 @@ function uniqueSummaryLabels(values) {
   return Array.from(new Set((Array.isArray(values) ? values : []).filter(Boolean)));
 }
 
+// 中文和相邻的数字、英文之间留一个空格
+function spaceBefore(text) {
+  return /^[A-Za-z0-9]/.test(text) ? ` ${text}` : text;
+}
+
 function joinChineseLabels(values) {
   const labels = uniqueSummaryLabels(values);
   if (labels.length < 2) return labels[0] || '';
-  if (labels.length === 2) return `${labels[0]}和${labels[1]}`;
-  return `${labels.slice(0, -1).join('、')}和${labels[labels.length - 1]}`;
+  const head = labels.slice(0, -1).join('、');
+  return `${head}${/[A-Za-z0-9]$/.test(head) ? ' ' : ''}和${spaceBefore(labels[labels.length - 1])}`;
+}
+
+function floorSentence(result, floorBracket) {
+  const rules = joinChineseLabels(ruleSummaryLabels(result));
+  return `${rules ? `因为检测到${spaceBefore(rules)}，` : ''}内容基线是 B${floorBracket}`;
 }
 
 function bracketSummaryNumber(value, places = 2) {
@@ -1792,14 +1831,11 @@ function buildBracketSummary(result, parseErrorCount = 0) {
   }
 
   if (result.expensivePoolPromoted) {
-    const rules = ruleSummaryLabels(result);
-    sentences.push(rules.length
-      ? `因为检测到${joinChineseLabels(rules)}，内容基线是 B${floorBracket}`
-      : `内容基线是 B${floorBracket}`);
+    sentences.push(floorSentence(result, floorBracket));
     const preBracket = Number(result.competitiveBracket) || 4;
     sentences.push(preBracket === 4.5
-      ? '牌表已具备竞技构筑特征，先落在 B4.5 准竞技'
-      : `结构判断落在 B${preBracket}`);
+      ? '牌表已具备竞技构筑特征，先落在 B5 的准竞技段'
+      : `结构判断落在 B${officialBracket(preBracket)}`);
     const metrics = result.deckMetrics || {};
     sentences.push(`快速法术力 ${Number(result.expensivePoolFastMana) || 0} 张、基本地以外估价约 $${bracketSummaryUsd(metrics.estimatedTotalUsd)}，主将命中本地 100 条收录池`);
     sentences.push('这些启发式信号让工具建议 B5，仍需确认竞技构筑意图与实战表现');
@@ -1807,11 +1843,21 @@ function buildBracketSummary(result, parseErrorCount = 0) {
     return finalizeBracketSummary(sentences);
   }
 
+  if (result.unlimitedTier === 'rules') {
+    // 规则把它划进 B5，构筑强度另说一句，免得读成达到了 cEDH 水准。
+    // 强度取 strengthBracket：assignedBeforePromotion 混着规则下限，封顶在 4，炸地的休闲牌也会写成 B4
+    sentences.push(`${floorSentence(result, floorBracket)}，超出 B4 的官方上限`);
+    sentences.push(`构筑本身的强度判断落在 B${Math.max(2, Number(result.strengthBracket) || 2)}`);
+    // 牌表缺主将、张数不对或带禁牌时没做竞技判断，这时不能说它没到 cEDH
+    sentences.push(provisionalResult
+      ? '因此暂时归于B5强度，是否达到 cEDH 水准要等牌表问题改完再看'
+      : '因此归于B5强度，不代表达到 cEDH 水准');
+    pushBandPositionSentence(sentences, result);
+    return finalizeBracketSummary(sentences);
+  }
+
   if (assignedBracket === 5 || assignedBracket === 4.5) {
-    const rules = ruleSummaryLabels(result);
-    sentences.push(rules.length
-      ? `因为检测到${joinChineseLabels(rules)}，内容基线是 B${floorBracket}`
-      : `内容基线是 B${floorBracket}`);
+    sentences.push(floorSentence(result, floorBracket));
     const competitiveLabels = competitiveSummaryLabels(result);
     const densityText = competitiveLabels.length
       ? `${joinChineseLabels(competitiveLabels)}已经达到竞技构筑所需的密度`
@@ -1824,24 +1870,21 @@ function buildBracketSummary(result, parseErrorCount = 0) {
       : `${densityText}，资源引擎或其他效率轴也足够集中`);
     const surplusScore = Number(result.competitiveSurplusScore);
     if (assignedBracket === 4.5) {
-      // 竞技特征达标但余量未越过 B5 基准：准竞技归 B4.5
+      // 竞技特征达标但余量未越过 cEDH 基准：归 B5 的准竞技段
       sentences.push(Number.isFinite(surplusScore)
-        ? `不过超出竞技强度阈值的余量约 ${Math.round(surplusScore * 100)}%，未越过 B5 基准，归于B4.5准竞技强度`
-        : '不过超出竞技强度阈值的余量未越过 B5 基准，归于B4.5准竞技强度');
+        ? `不过超出竞技强度阈值的余量约 ${Math.round(surplusScore * 100)}%，未越过 cEDH 基准，归于B5强度，属于准竞技`
+        : '不过超出竞技强度阈值的余量未越过 cEDH 基准，归于B5强度，属于准竞技');
     } else {
       if (Number.isFinite(surplusScore)) {
-        sentences.push(`超出竞技强度阈值的余量约 ${Math.round(surplusScore * 100)}% 越过 B5 基准`);
+        sentences.push(`超出竞技强度阈值的余量约 ${Math.round(surplusScore * 100)}% 越过 cEDH 基准`);
       }
-      sentences.push('因此归于B5强度');
+      sentences.push('因此归于B5强度，属于 cEDH 构筑');
     }
     pushBandPositionSentence(sentences, result);
     return finalizeBracketSummary(sentences);
   }
 
-  const rules = ruleSummaryLabels(result);
-  sentences.push(rules.length
-    ? `因为检测到${joinChineseLabels(rules)}，内容基线是 B${floorBracket}`
-    : `内容基线是 B${floorBracket}`);
+  sentences.push(floorSentence(result, floorBracket));
 
   const automaticBase = 2;
   const assignedWithoutMetrics = Number.isFinite(Number(result.assignedWithoutMetrics))
@@ -1936,6 +1979,7 @@ module.exports = {
   buildDeckMetrics,
   evaluateBracket,
   buildBracketSummary,
+  officialBracket,
   analyzeBracketDeck,
   MAX_DECK_LINES,
   MAX_DECK_CHARS,

@@ -306,9 +306,135 @@ test('ban snapshot preserves companion-only restriction and distinguishes catego
     banlist.cards.find((card) => card.id === 'lutri-the-spellchaser').status,
     '仅禁作行侣',
   );
-  assert.equal(banlist.cards.length, 43);
+  assert.equal(banlist.cards.length, 41, '40 张禁牌加只禁作行侣的 Lutri');
   assert.equal(new Set(banlist.cards.map((card) => card.id)).size, banlist.cards.length);
   assert.equal(banlist.restrictions.length, 3);
+  // 2026-12-14 解禁两张。其余的牌问的还是同一个问题，投票轮次不换，旧票接着算
+  assert.ok(banlist.cards.every((card) => !['griselbrand', 'sylvan-primordial'].includes(card.id)));
+  assert.equal(banlist.updatedAt, '2026-12-14');
+  assert.equal(banlist.round, 'commander-2026-09-09');
+});
+
+test('Game Changers view reads the shared list, has a real print for every card and never invents a Chinese name', () => {
+  const changers = require('../miniprogram/config/game-changers');
+  const images = require('../miniprogram/community/shared/game-changer-cards');
+  const zh = require('../miniprogram/community/shared/card-zh');
+  assert.deepEqual(Object.keys(images).sort(), changers.GAME_CHANGERS.slice().sort());
+  for (const [name, entry] of Object.entries(images)) {
+    for (const key of ['image', 'thumb']) {
+      const url = new URL(entry[key]);
+      assert.equal(url.protocol, 'https:');
+      assert.equal(url.hostname, 'cards.scryfall.io', `${name} 的卡图来源不对`);
+    }
+    assert.ok(entry.artist, `${name} 缺画师`);
+  }
+  // 上一版 53 张，加 10 张，移出 4 张
+  assert.equal(changers.GAME_CHANGERS_ADDED.length, 10);
+  assert.equal(changers.GAME_CHANGERS_REMOVED.length, 4);
+  assert.equal(53 + 10 - 4, changers.GAME_CHANGERS.length);
+  assert.ok(changers.GAME_CHANGERS_ADDED.every((name) => changers.GAME_CHANGERS.includes(name)));
+  assert.ok(changers.GAME_CHANGERS_REMOVED.every((name) => !changers.GAME_CHANGERS.includes(name)));
+  // 中文名只收官方印过的，没印过的牌不在表里，页面上就只写英文
+  const known = new Set(changers.GAME_CHANGERS.concat(banlist.cards.map((card) => card.name)));
+  for (const [name, value] of Object.entries(zh)) {
+    assert.ok(known.has(name), `${name} 不在两份名单里`);
+    assert.match(value, /^[\u4e00-\u9fff·]+$/, `${name} 的中文名不像印刷牌名：${value}`);
+  }
+  for (const name of ['Black Lotus', "Gaea's Cradle", 'Demonic Consultation']) assert.equal(zh[name], undefined);
+});
+
+test('ban list page switches lists with one search, keeps votes to banned cards and returns to the same row', () => {
+  const filename = path.resolve(__dirname, '../miniprogram/community/pages/banlist/index.js');
+  const { GAME_CHANGERS_SOURCE } = require('../miniprogram/config/game-changers');
+  const scrolled = [];
+  const copied = [];
+  let definition;
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    Page: (value) => { definition = value; },
+    require: createRequire(filename),
+    wx: {
+      createSelectorQuery: () => ({
+        selectViewport() { return this; },
+        scrollOffset() { return this; },
+        exec(callback) { callback([{ scrollTop: 640 }]); },
+      }),
+      pageScrollTo: (options) => scrolled.push(options.scrollTop),
+      setClipboardData: (options) => copied.push(options.data),
+    },
+  });
+  const create = (query) => {
+    const page = {
+      ...definition,
+      data: structuredClone(definition.data),
+      setData(value, done) {
+        Object.assign(this.data, value);
+        if (done) done();
+      },
+    };
+    page.onLoad(query);
+    return page;
+  };
+  const type = (page, value) => page.search({ detail: { value } });
+  const tap = (page, method, dataset) => page[method]({ currentTarget: { dataset } });
+
+  const page = create({});
+  assert.deepEqual([page.data.view, page.data.cards.length, page.data.changerCount], ['banned', 41, 59]);
+  assert.deepEqual(page.data.changerGroups.map((group) => group.cards.length), [17, 15, 11, 12, 4]);
+
+  // 解禁的牌在禁牌里搜不到，但页面知道它去了变局牌，切过去不用重打
+  type(page, 'Griselbrand');
+  assert.deepEqual([page.data.cards.length, page.data.changerCount], [0, 1]);
+  tap(page, 'selectView', { view: 'changers' });
+  assert.deepEqual([page.data.view, page.data.query], ['changers', 'Griselbrand']);
+  // 弯引号、官方中文名都能搜，输入框里的字原样留着，不改大小写也不吃空格
+  type(page, 'Gaea’s');
+  assert.deepEqual(Array.from(page.data.changerGroups, (group) => group.cards[0].name), ["Gaea's Cradle"]);
+  type(page, '琉晶');
+  assert.deepEqual(Array.from(page.data.changerGroups, (group) => group.cards[0].name), ['Rhystic Study']);
+  type(page, 'Mana ');
+  assert.equal(page.data.query, 'Mana ');
+  type(page, '');
+  assert.equal(page.data.changerCount, 59);
+
+  // 变局牌不投票，返回时回到刚才那一行
+  tap(page, 'select', { id: 'mox-opal' });
+  assert.deepEqual([page.data.selected.name, page.data.pollId], ['Mox Opal', '']);
+  assert.match(page.data.selected.category, /Permanent Fast Mana[\s\S]*B3 不能用，B4 最多 3 张/);
+  page.source();
+  page.close();
+  assert.equal(page.data.selected, null);
+  assert.deepEqual(scrolled, [0, 640]);
+
+  // 列表小图和详情大图各记各的失败，返回列表时小图再试一次
+  tap(page, 'thumbFailed', { id: 'mox-opal' });
+  assert.deepEqual([page.data['thumbErrors.mox-opal'], page.data['imageErrors.mox-opal']], [true, undefined]);
+  tap(page, 'imageFailed', { id: 'mox-opal' });
+  assert.equal(page.data['imageErrors.mox-opal'], true);
+  page.data.thumbErrors = { 'mox-opal': true };
+  page.close();
+  assert.deepEqual(Object.keys(page.data.thumbErrors), []);
+  scrolled.length = 0;
+
+  tap(page, 'selectView', { view: 'banned' });
+  tap(page, 'select', { id: 'mana-crypt' });
+  assert.equal(page.data.pollId, `${banlist.round}:mana-crypt`);
+  page.source();
+  page.close();
+  tap(page, 'select', { id: 'lutri-the-spellchaser' });
+  assert.equal(page.data.choices[0].label, '维持行侣禁令');
+  assert.deepEqual(copied, [GAME_CHANGERS_SOURCE, banlist.source]);
+
+  // 分享哪一份就打开哪一份
+  assert.equal(create({}).onShareAppMessage().path, '/community/pages/banlist/index');
+  const shared = create({ view: 'changers' });
+  assert.equal(shared.data.view, 'changers');
+  assert.equal(shared.onShareAppMessage().path, '/community/pages/banlist/index?view=changers');
+  assert.equal(create({ view: 'unknown' }).data.view, 'banned');
+
+  const markup = fs.readFileSync(filename.replace(/js$/, 'wxml'), 'utf8');
+  assert.match(markup, /<view wx:if="\{\{pollId\}\}" class="section">\s*<community-poll/);
+  assert.match(markup, /wx:if="\{\{!thumbErrors\[item\.id\]\}\}"\s+class="changer-thumb"[\s\S]*?binderror="thumbFailed"/);
+  assert.equal((markup.match(/aria-role="tab" aria-selected="\{\{view === '(?:banned|changers)'\}\}"/g) || []).length, 2);
 });
 test('public passport rejects missing slots, forged image URLs and oversized user text', () => {
   assert.throws(() => domain.passport({ nickname: 'a', slots: [] }));
@@ -1313,6 +1439,7 @@ test('marginal actions sit centered at the bottom of their page or block', () =>
     ['components/poll/index.wxml', 'retract', '撤票', '比例不计入未表态票'],
     ['pages/banlist/index.wxml', 'source', '复制公告链接', '<community-poll'],
     ['pages/banlist/index.wxml', 'source', '复制官方禁牌表链接', '适用 Commander 赛制'],
+    ['pages/banlist/index.wxml', 'source', '复制官方变局牌公告链接', '分类和英文类名来自官方公告'],
     ['pages/swaps/index.wxml', 'remove', '删除', 'bindtap="edit"'],
     ['pages/hands/index.wxml', 'copySource', '复制来源链接', 'class="credit"'],
   ];
@@ -1353,6 +1480,7 @@ test('EDH hub release sweep: dark bounce background, lean entry, labelled inputs
   for (const [file, pattern] of [
     ['pages/passport/index.wxml', /placeholder="\{\{reasonHints\[index\]\}\}"\s+aria-label="\{\{item\}\}的短评"/],
     ['pages/banlist/index.wxml', /placeholder="搜索牌名，例如 Mana Crypt"\s+aria-label="搜索禁牌"/],
+    ['pages/banlist/index.wxml', /placeholder="搜索牌名，例如 Rhystic Study"\s+aria-label="搜索变局牌"/],
     ['components/card-picker/index.wxml', /placeholder="中英文牌名"\s+aria-label="搜索单卡"/],
     ['pages/swaps/index.wxml', /placeholder="这张牌在哪些对局有用，是否值得保留"\s+aria-label="复盘这次调牌"/],
   ]) {

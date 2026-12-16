@@ -9,8 +9,132 @@
   font-size: 27rpx;
   color: var(--cedh-accent-ink);
 }
+/* 两个页签和环境梯度同一套写法：未选中只有次要色的字，选中用主题色描边加主文字色。
+   边框用 transparent 不用 none，两种状态占的尺寸一样，切换不跳。 */
+.list-tabs {
+  display: flex;
+  gap: 8px;
+  margin-top: 28rpx;
+}
+.studio button.list-tab:not([size='mini']) {
+  flex: 1;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cedh-text-soft);
+  font-weight: 400;
+}
+.studio button.list-tab.is-selected:not([size='mini']) {
+  border-color: var(--cedh-accent);
+  color: var(--cedh-text);
+}
+.list-change {
+  margin-top: 14rpx;
+  color: var(--cedh-text-soft);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
 .studio input.ban-search {
   margin: 22rpx 0 30rpx;
+}
+/* 每档能带几张变局牌：左列档位等宽，右列可以折行 */
+.limit-list {
+  margin-top: 24rpx;
+  border-top: var(--cedh-hairline);
+}
+.limit-row {
+  display: flex;
+  align-items: baseline;
+  gap: 20rpx;
+  padding: 16rpx 0;
+  border-bottom: var(--cedh-hairline);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.limit-bracket {
+  flex: 0 0 48px;
+  color: var(--cedh-accent-ink);
+  font-family: var(--cedh-font-mono);
+  white-space: nowrap;
+}
+.limit-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--cedh-text);
+}
+/* 变局牌：59 张按五类排成紧凑的行，缩略图认牌，点开看大图 */
+/* 张数始终留在右边，类名太长就在自己那一栏里折行 */
+.changer-heading {
+  flex-wrap: nowrap;
+  margin-bottom: 8rpx;
+}
+.changer-count {
+  flex-shrink: 0;
+}
+.changer-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 16rpx;
+  min-width: 0;
+}
+.changer-en {
+  color: var(--cedh-text-soft);
+  font-size: 13px;
+  font-weight: 400;
+}
+.changer-hint {
+  color: var(--cedh-accent-ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.studio button.changer-row:not([size='mini']) {
+  width: 100%;
+  min-height: 78px;
+  gap: 24rpx;
+  justify-content: flex-start;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: var(--cedh-hairline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-weight: 400;
+  text-align: left;
+}
+.changer-thumb {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 61px;
+  border-radius: 3px;
+  background: var(--cedh-image-placeholder);
+}
+.changer-names {
+  flex: 1;
+  min-width: 0;
+}
+.changer-name {
+  color: var(--cedh-text);
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.changer-zh {
+  margin-top: 2px;
+  color: var(--cedh-text-soft);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.changer-row .ban-arrow {
+  color: var(--cedh-accent-ink);
+}
+.studio button.empty-link.link:not([size='mini']) {
+  width: 100%;
+  justify-content: center;
+}
+.detail-zh {
+  margin: -12rpx 0 20rpx;
 }
 .ban-grid {
   display: grid;

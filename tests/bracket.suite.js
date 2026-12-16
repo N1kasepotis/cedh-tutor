@@ -15,11 +15,13 @@ const {
   BRACKET_LABELS,
   GAME_CHANGERS,
   BANNED_CARDS,
+  UNLIMITED_TIERS,
   SIGNAL_GROUPS,
   TOP_COMBO_FAMILIES,
   KNOWN_COMBOS,
   COMBO_PATTERNS,
 } = require('../miniprogram/config/bracket-data');
+const { GAME_CHANGER_CATEGORIES } = require('../miniprogram/config/game-changers');
 
 const root = path.join(__dirname, '..');
 
@@ -148,13 +150,30 @@ test('Bracket import matches playtest blank-line commander and Partners separati
   assert.ok(tooMany.issues.some((issue) => issue.code === 'COMMANDER_COUNT_UNUSUAL'));
 });
 
-test('Game Changers use the February 2026 snapshot and normalize curved apostrophes', () => {
-  assert.equal(GAME_CHANGERS.length, 53);
-  assert.ok(GAME_CHANGERS.includes('Farewell'));
-  assert.ok(GAME_CHANGERS.includes('Biorhythm'));
-  assert.ok(!GAME_CHANGERS.includes('Food Chain'));
-  assert.ok(!GAME_CHANGERS.includes('Deflecting Swat'));
-  assert.ok(!GAME_CHANGERS.includes('Expropriate'));
+test('Game Changers use the December 14, 2026 snapshot and normalize curved apostrophes', () => {
+  assert.equal(GAME_CHANGERS.length, 59);
+  assert.equal(new Set(GAME_CHANGERS).size, 59);
+  assert.deepEqual(
+    GAME_CHANGER_CATEGORIES.map((category) => [category.en, category.cards.length]),
+    [
+      ['Disruption', 17],
+      ['Tutors', 15],
+      ['Resource Advantage', 11],
+      ['Permanent Fast Mana', 12],
+      ['Combo Pieces', 4],
+    ],
+  );
+  // 12-14 新增的十张都在，移出的四张都不在
+  [
+    'Griselbrand', 'Sylvan Primordial', 'Entomb', 'Demonic Consultation', 'Tainted Pact',
+    'Displacer Kitten', 'Mana Drain', 'Mox Opal', 'Mox Amber', 'Gemstone Caverns', 'Farewell',
+  ].forEach((name) => assert.ok(GAME_CHANGERS.includes(name), `${name} 应在变局牌名单里`));
+  [
+    'Biorhythm', 'Coalition Victory', 'Consecrated Sphinx', 'Panoptic Mirror',
+    'Food Chain', 'Deflecting Swat', 'Expropriate',
+  ].forEach((name) => assert.ok(!GAME_CHANGERS.includes(name), `${name} 不该在变局牌名单里`));
+  // 解禁的两张直接进了变局牌，一张牌不能同时在两份名单上
+  assert.deepEqual(GAME_CHANGERS.filter((name) => BANNED_CARDS.includes(name)), []);
 
   const result = analyze([
     'Deck',
@@ -165,8 +184,119 @@ test('Game Changers use the February 2026 snapshot and normalize curved apostrop
     '1 Deflecting Swat',
     '1 Expropriate',
   ]);
-  assert.deepEqual(result.gameChangers, ['Biorhythm', 'Farewell', "Gaea's Cradle"]);
-  assert.equal(result.floorBracket, 3);
+  assert.deepEqual(result.gameChangers, ['Farewell', "Gaea's Cradle"]);
+  assert.equal(result.floorBracket, 4, "Gaea's Cradle 属于快速法术力永久物，B3 不许有");
+});
+
+// 官方 2026-12-14 的构筑规则，每条边界两侧各取一副牌
+test('官方构筑规则的每条边界两侧都落在对应档位', () => {
+  const plain = [
+    'Farewell', 'Cyclonic Rift', 'Rhystic Study', 'Smothering Tithe', 'Seedborn Muse', 'Drannith Magistrate',
+    'Notion Thief',
+  ];
+  const fast = ['Chrome Mox', 'Mox Diamond', 'Mana Vault', 'Grim Monolith'];
+  const fastCategory = GAME_CHANGER_CATEGORIES.find((category) => category.id === 'fastMana').cards;
+  assert.ok(plain.every((name) => GAME_CHANGERS.includes(name) && !fastCategory.includes(name)));
+  assert.ok(fast.every((name) => fastCategory.includes(name)));
+
+  const gameChangerRule = (result) => result.evidence.find((item) => item.code.startsWith('GAME_CHANGER'));
+  [
+    // [普通变局牌张数, 快速法术力永久物张数, 最低档位, 证据代码]
+    [1, 0, 3, 'GAME_CHANGER_PRESENT'],
+    [3, 0, 3, 'GAME_CHANGER_PRESENT'],
+    [4, 0, 4, 'GAME_CHANGER_OVER_LIMIT'],
+    [6, 0, 4, 'GAME_CHANGER_OVER_LIMIT'],
+    [7, 0, 5, 'GAME_CHANGER_OVER_B4'],
+    [0, 1, 4, 'GAME_CHANGER_OVER_LIMIT'],
+    [0, 3, 4, 'GAME_CHANGER_OVER_LIMIT'],
+    [0, 4, 5, 'GAME_CHANGER_OVER_B4'],
+    [3, 3, 4, 'GAME_CHANGER_OVER_LIMIT'],
+    [4, 3, 5, 'GAME_CHANGER_OVER_B4'],
+  ].forEach(([plainCount, fastCount, floor, code]) => {
+    const cards = plain.slice(0, plainCount).concat(fast.slice(0, fastCount));
+    const result = analyze(['Deck', ...cards.map((name) => `1 ${name}`)]);
+    const label = `${plainCount} 张普通加 ${fastCount} 张快速法术力永久物`;
+    assert.equal(result.floorBracket, floor, label);
+    assert.equal(gameChangerRule(result).code, code, label);
+    // 快速法术力永久物的线更严，标题里写出来，否则会看到 1 张变局牌却是 B4
+    let note = '';
+    if (fastCount) note = plainCount ? `（${fastCount} 张快速法术力永久物）` : '（快速法术力永久物）';
+    assert.equal(gameChangerRule(result).title, `${plainCount + fastCount} 张变局牌${note}`, label);
+    assert.ok(gameChangerRule(result).detail.endsWith(`最低 B${floor}`), label);
+    // 超出上限只说明归哪一档，不冒充竞技判断
+    assert.equal(result.competitivePromoted, false, label);
+    assert.equal(result.unlimitedTier, floor === 5 ? 'rules' : '', label);
+  });
+
+  // 手工库里每一条两卡配对都算：B1 到 B3 不许有意带两卡组合技
+  KNOWN_COMBOS.filter((combo) => combo.cards.length === 2).forEach((combo) => {
+    const result = analyze(['Deck', ...combo.cards.map((name) => `1 ${name}`)]);
+    assert.ok(result.floorBracket >= 4, `${combo.cards.join(' + ')} 的下限是 ${result.floorBracket}`);
+  });
+});
+
+test('超出 B4 上限的牌表归 B5，但不说成达到 cEDH 水准', () => {
+  const { officialBracket } = require('../miniprogram/utils/bracket');
+  assert.deepEqual([1, 2, 3, 4, 4.5, 5].map(officialBracket), [1, 2, 3, 4, 5, 5]);
+  assert.deepEqual(Object.keys(UNLIMITED_TIERS), ['rules', 'fringe', 'cedh']);
+
+  const result = analyze(['Commander', '1 Bear Cub', 'Deck', '1 Armageddon', '98 Forest']);
+  assert.equal(result.assignedBracket, 5);
+  assert.equal(result.officialBracket, 5);
+  assert.equal(result.unlimitedTier, 'rules');
+  assert.equal(result.unlimitedTierZh, '超出 B4 上限');
+  assert.equal(result.competitivePromoted, false);
+  // 除了炸地什么都没有的牌，构筑强度是 B2。规则下限封顶在 4 的那个中间值不能当成构筑强度写出来
+  const summary = buildBracketSummary(result);
+  assert.match(summary, /因为检测到大规模炸地与锁地，内容基线是 B5，超出 B4 的官方上限/);
+  assert.match(summary, /构筑本身的强度判断落在 B2，因此归于B5强度，不代表达到 cEDH 水准/);
+  assert.doesNotMatch(summary, /属于 cEDH 构筑|准竞技/);
+
+  // 竞技牌表漏写主将区段时，工具没做竞技判断，只能说暂时，不能说它没到 cEDH
+  const headless = analyze([
+    'Deck', '1 Chrome Mox', '1 Mox Diamond', '1 Mana Vault', '1 Demonic Tutor', '1 Vampiric Tutor', '1 Mystical Tutor',
+    '1 Demonic Consultation', '1 Force of Will', '1 Fierce Guardianship', "1 Thassa's Oracle", '90 Forest',
+  ]);
+  assert.equal(headless.unlimitedTier, 'rules');
+  assert.equal(headless.provisional, true);
+  const headlessSummary = buildBracketSummary(headless);
+  assert.match(headlessSummary, /因此暂时归于B5强度，是否达到 cEDH 水准要等牌表问题改完再看/);
+  assert.doesNotMatch(headlessSummary, /不代表达到 cEDH 水准/);
+
+  // 数字和英文开头的依据，和前面的中文之间留一个空格
+  const mixed = buildBracketSummary(analyze([
+    'Commander', '1 Bear Cub', 'Deck', '1 Demonic Consultation', "1 Thassa's Oracle", '97 Forest',
+  ]));
+  assert.match(mixed, /因为检测到 2 张变局牌和 [A-Z]/);
+});
+
+test('判定链条逐步不降，最后一步就是结论', () => {
+  const source = fs.readFileSync(path.join(root, 'miniprogram/pages/bracket/bracket.js'), 'utf8');
+  const { officialBracket } = require('../miniprogram/utils/bracket');
+  const body = source.slice(source.indexOf('function buildVerdictSteps'), source.indexOf('// 主将卡图嵌入 hero 底层'));
+  const buildVerdictSteps = new Function('officialBracket', `${body}; return buildVerdictSteps;`)(officialBracket);
+  const steps = (lines) => {
+    const result = analyze(lines);
+    const codes = buildVerdictSteps(result).map((step) => Number(step.code.slice(1)));
+    codes.forEach((code, index) => assert.ok(index === 0 || code >= codes[index - 1], `链条倒退了：${codes.join(' ')}`));
+    assert.equal(codes[codes.length - 1], officialBracket(result.assignedBracket), '最后一步要等于结论');
+    return buildVerdictSteps(result).map((step) => `${step.code} ${step.label}`);
+  };
+  assert.deepEqual(
+    steps(['Commander', '1 Bear Cub', 'Deck', '1 Armageddon', '98 Forest']),
+    ['B2 结构强度', 'B2 数据辅助', 'B5 内容基线'],
+  );
+  assert.deepEqual(
+    steps(['Commander', '1 Bear Cub', 'Deck', '1 Ancient Tomb', '98 Forest']),
+    ['B4 内容基线', 'B4 结构强度', 'B4 数据辅助'],
+  );
+  const cedh = steps([
+    'Commander', '1 Kinnan, Bonder Prodigy', 'Deck', '1 Chrome Mox', '1 Mox Diamond', '1 Mana Vault',
+    '1 Demonic Tutor', '1 Vampiric Tutor', '1 Mystical Tutor', '1 Demonic Consultation', '1 Force of Will',
+    '1 Fierce Guardianship', "1 Thassa's Oracle", '1 Dark Ritual', '1 Cabal Ritual', '1 Lotus Petal',
+    '1 Diabolic Intent', '1 Wishclaw Talisman', '1 Pact of Negation', '1 Mental Misstep', '82 Forest',
+  ]);
+  assert.deepEqual(cedh.slice(-2), ['B5 内容基线', 'B5 竞技特征']);
 });
 
 test('Efficient win conditions are distinct from resource engines without duplicate signal credit', () => {
@@ -302,18 +432,16 @@ test('Known combo matching is exact, order-independent, and never fires on a par
   const partial = analyze(['Deck', "1 Thassa's Oracle"]);
   assert.equal(partial.detectedCombos.length, 0);
 
-  // 从 2 改成 3：官方 Bracket 2 的定义里明写「没有两卡无限组合技」，
-  // 所以完整的两卡循环只要成立就至少是 3，不该只排除 B1。
-  // 这一对组合技库也判 3，两边对上了——原来那个 2 是「只看法术力费用」的启发式给的。
+  // 从 3 改成 4：2026-12-14 的官方规则写明 B1 到 B3 都不许有意带两卡组合技，
+  // 所以完整的两卡循环只要成立就至少是 4。此前 B3 允许后期的两卡组合技，这一对当时判 3。
   const setupPair = analyze(['Deck', '1 Exquisite Blood', '1 Sanguine Bond']);
-  assert.equal(setupPair.floorBracket, 3, '完整两卡循环至少 B3，官方 B2 的定义里不允许两卡无限组合技');
-  assert.equal(setupPair.assignedBracket, 3, 'the combo still raises the qualitative recommendation');
+  assert.equal(setupPair.floorBracket, 4, '完整两卡循环至少 B4，官方 B3 不许有意带两卡组合技');
+  assert.equal(setupPair.assignedBracket, 4, 'the combo still raises the qualitative recommendation');
 
   const bloodchiefPair = analyze(['Deck', '1 Bloodchief Ascension', '1 Mindcrank']);
   assert.ok(bloodchiefPair.detectedCombos.some((combo) => combo.id === 'bloodchief-mindcrank'));
-  // 同上：完整两卡循环的下限从 2 抬到 3，组合技库对这一对也判 3
-  assert.equal(bloodchiefPair.floorBracket, 3);
-  assert.equal(bloodchiefPair.assignedBracket, 3);
+  assert.equal(bloodchiefPair.floorBracket, 4);
+  assert.equal(bloodchiefPair.assignedBracket, 4);
 
   const threeCardPackage = analyze([
     'Deck',
@@ -321,7 +449,9 @@ test('Known combo matching is exact, order-independent, and never fires on a par
     "1 Lion's Eye Diamond",
     '1 Brain Freeze',
   ]);
-  assert.equal(threeCardPackage.floorBracket, 3, 'the three-card package has no two-card hard violation; its two Game Changers create B3 floor');
+  assert.ok(threeCardPackage.evidence.every((item) => !(item.code.startsWith('COMBO_FAMILY') && item.kind === 'rule')),
+    'the three-card package is not a two-card hard violation');
+  assert.equal(threeCardPackage.floorBracket, 4, "Lion's Eye Diamond 属于快速法术力永久物，下限来自变局牌规则");
   assert.equal(threeCardPackage.assignedBracket, 4);
 });
 
@@ -400,10 +530,9 @@ test('Combo variants collapse to one family before evidence and strength are cou
   ]);
   assert.equal(dualcaster.detectedCombos.length, 3);
   assert.deepEqual(dualcaster.detectedComboFamilies.map((family) => family.familyId), ['dualcaster-copy']);
-  // 从 4 改成 3：档位改由组合技库说了算，它把这一族判成 3。
-  // 原来的 4 来自「早期两卡组合技→4」这条只看费用的启发式——Dualcaster 这一族确实快，
-  // 但产出是无限复制而不是直接取胜，还需要另配终结点，判 3 比判 4 准。
-  assert.equal(dualcaster.floorBracket, 3);
+  // 组合技库把这一族判成 3，但 2026-12-14 起官方 B3 不许有意带两卡组合技，
+  // 规则里写的是形成循环、锁场或获胜，无限复制已经算循环，所以下限是 4。
+  assert.equal(dualcaster.floorBracket, 4);
 
   const worldgorger = analyze([
     'Deck',
@@ -705,7 +834,7 @@ test('Price never subdivides the competitive verdict once the 500 dollar budget 
 
   // 极便宜的完整竞技牌表仍是 B5——预算线已删除，造价不再细分档位
   const cheap = analyze(cedhLines, { metadataResult: priceMetadata(1) });
-  assert.equal(cheap.assignedBracket, 5, '$1/张的竞技牌表不再因低造价降为 B4.5');
+  assert.equal(cheap.assignedBracket, 5, '$1/张的竞技牌表不再因低造价降为准竞技');
   assert.equal(cheap.competitivePromoted, true);
   assert.equal(cheap.clearCompetitiveSurplus, true);
   assert.ok(cheap.evidence.every((item) => item.code !== 'BUDGET_COMPETITIVE_SPLIT'));
@@ -719,7 +848,7 @@ test('Price never subdivides the competitive verdict once the 500 dollar budget 
   // 无造价数据也不再产生预算相关的置信度悬置
   const noPrice = analyze(cedhLines);
   assert.equal(noPrice.assignedBracket, 5);
-  assert.ok(noPrice.confidenceIssues.every((issue) => !issue.includes('预算') && !issue.includes('无法区分 B5 与 B4.5')));
+  assert.ok(noPrice.confidenceIssues.every((issue) => !issue.includes('预算') && !issue.includes('无法区分')));
 });
 
 test('Band position splits every bracket into balanced 偏弱/中等/偏强 with axis-backed evidence', () => {
@@ -758,21 +887,22 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
     ['Mystic Remora', 'Sylvan Library'],
     ['Mystic Remora', 'Sylvan Library', 'Sol Ring'],
     ['Mystic Remora', 'Sylvan Library', 'Sol Ring', 'Diabolic Intent'],
-    ['Mystic Remora', 'Sylvan Library', 'Sol Ring', 'Diabolic Intent', 'Tainted Pact'],
+    ['Mystic Remora', 'Sylvan Library', 'Sol Ring', 'Diabolic Intent', 'Wishclaw Talisman'],
   ]);
   assert.deepEqual(b1Tiers, ['low', 'low', 'mid', 'mid', 'high', 'high']);
   assertBalanced('B1', b1Tiers);
 
-  // B3：入档仅靠 2 张快速法术力，逐步逼近 B4 的多条门槛
+  // B3：入档仅靠 2 张快速法术力，逐步逼近 B4 的多条门槛。第三张用 Dark Ritual：
+  // Mox Amber 已是变局牌里的快速法术力永久物，放进来下限直接到 B4，量不到结构
   const b3Base = ['Sol Ring', 'Lotus Petal'];
   const b3Tiers = runLadder('B3', 3, [
     b3Base,
     [...b3Base, 'Diabolic Intent'],
     [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman'],
-    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Mox Amber'],
-    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Mox Amber', 'Spellseeker'],
-    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Mox Amber', 'Spellseeker', 'Pact of Negation'],
-    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Mox Amber', 'Spellseeker', 'Pact of Negation', 'Null Rod', 'Static Orb', 'Trinisphere'],
+    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Dark Ritual'],
+    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Dark Ritual', 'Spellseeker'],
+    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Dark Ritual', 'Spellseeker', 'Pact of Negation'],
+    [...b3Base, 'Diabolic Intent', 'Wishclaw Talisman', 'Dark Ritual', 'Spellseeker', 'Pact of Negation', 'Null Rod', 'Static Orb', 'Trinisphere'],
   ]);
   assert.deepEqual(b3Tiers, ['low', 'low', 'low', 'mid', 'mid', 'high', 'high']);
   assertBalanced('B3', b3Tiers);
@@ -790,7 +920,8 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
   assert.deepEqual(b4Tiers, ['low', 'low', 'mid', 'mid', 'high', 'high']);
   assertBalanced('B4', b4Tiers);
 
-  // B4.5 与 B5 竞技档都不做区间定位。B4.5 无对应 meta，一句带过不赘述（不提 meta）；B5 说明待 meta 分析
+  // 准竞技（内部值 4.5）和 cEDH 都归官方 B5，段内不做区间定位。
+  // 准竞技没有对应的赛事环境，一句带过；cEDH 说明强弱要看赛事环境表现
   const competitiveCore = ['Sol Ring', 'Lotus Petal', 'Mox Amber', 'Demonic Consultation', 'Diabolic Intent',
     'Wishclaw Talisman', 'Pact of Negation', 'Mental Misstep', "Thassa's Oracle"];
   const b45Deck = analyze(completeDeck(competitiveCore));
@@ -798,10 +929,12 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
   assert.equal(b45Deck.bandPosition.deferred, true);
   assert.equal(b45Deck.bandPosition.tier, null);
   const b45Band = b45Deck.evidence.find((item) => item.code === 'BAND_POSITION');
-  assert.equal(b45Band.title, '区间定位：B4.5 暂不区分');
+  assert.equal(b45Deck.officialBracket, 5);
+  assert.equal(b45Deck.unlimitedTier, 'fringe');
+  assert.equal(b45Band.title, '区间定位：B5 准竞技，暂不区分');
   assert.ok(b45Band.detail.includes('准竞技') && b45Band.detail.includes('不再细分'));
-  assert.ok(!b45Band.detail.includes('meta'), 'B4.5 无对应 meta，不赘述 meta 分析');
-  assert.ok(b45Band.detail.length < 40, 'B4.5 区间定位说明保持一句带过');
+  assert.ok(!b45Band.detail.includes('赛事环境'), '准竞技没有对应的赛事环境，不展开');
+  assert.ok(b45Band.detail.length < 40, '准竞技的区间定位说明保持一句带过');
   assert.ok(!buildBracketSummary(b45Deck).includes('区间定位'));
 
   const b5Deck = analyze(completeDeck([...competitiveCore, 'Mox Opal', 'Dark Ritual', 'Spellseeker',
@@ -810,11 +943,12 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
   assert.equal(b5Deck.bandPosition.deferred, true);
   assert.equal(b5Deck.bandPosition.tier, null);
   assert.ok(b5Deck.evidence.some((item) => item.code === 'BAND_POSITION'
-    && item.title === '区间定位：B5 暂不区分'
-    && item.detail.includes('meta')));
+    && item.title === '区间定位：B5 cEDH，暂不区分'
+    && item.detail.includes('赛事环境')));
+  assert.equal(b5Deck.unlimitedTier, 'cedh');
   assert.ok(!buildBracketSummary(b5Deck).includes('区间定位'));
 
-  // B2：额外回合下限入档也有区间区分
+  // B2：一张额外回合牌不抬下限，照样参与区间区分
   const b2Low = analyze(completeDeck(['Time Warp']));
   assert.equal(b2Low.assignedBracket, 2);
   assert.equal(b2Low.bandPosition.tier, 'low');
@@ -822,16 +956,16 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
   assert.equal(b2High.assignedBracket, 2);
   assert.equal(b2High.bandPosition.tier, 'high');
 
-  // 内容基线锁定的 B4（炸地）结构远未达标 → 偏弱；只描述区间内位置，不论述与下一档的接近度
-  const denialFloor = analyze(['Deck', '1 Armageddon']);
-  assert.equal(denialFloor.assignedBracket, 4);
-  assert.equal(denialFloor.bandPosition.tier, 'low');
-  const denialEvidence = denialFloor.evidence.find((item) => item.code === 'BAND_POSITION');
-  assert.match(denialEvidence.detail, /落在 B4 区间下段/);
-  assert.doesNotMatch(denialEvidence.detail, /接近度|推进度|判定门槛|平均达成|瓶颈|%/);
+  // 只靠一张快速法术力永久物锁定的 B4，结构远未达标 → 偏弱；只描述区间内位置，不论述与下一档的接近度
+  const floorOnly = analyze(['Deck', '1 Ancient Tomb']);
+  assert.equal(floorOnly.assignedBracket, 4);
+  assert.equal(floorOnly.bandPosition.tier, 'low');
+  const floorOnlyEvidence = floorOnly.evidence.find((item) => item.code === 'BAND_POSITION');
+  assert.match(floorOnlyEvidence.detail, /落在 B4 区间下段/);
+  assert.doesNotMatch(floorOnlyEvidence.detail, /接近度|推进度|判定门槛|平均达成|瓶颈|%/);
 
   // 证据、摘要与顺序：区间定位紧邻置信度之前，文案只给区间内位置、无接近度百分比
-  const positioned = analyze(completeDeck(['Sol Ring', 'Lotus Petal', 'Diabolic Intent', 'Wishclaw Talisman', 'Mox Amber']));
+  const positioned = analyze(completeDeck(['Sol Ring', 'Lotus Petal', 'Diabolic Intent', 'Wishclaw Talisman', 'Dark Ritual']));
   assert.equal(positioned.assignedBracket, 3);
   const codes = positioned.evidence.map((item) => item.code);
   assert.equal(codes[codes.length - 1], 'CONFIDENCE_PROFILE');
@@ -856,7 +990,7 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
   assert.match(combinedDetail, /其中快速法术力、高效导师与免费互动因子影响力较高$/);
 
   // 轴名一律是纯名词短语，由「因子」承担名词，不出现「组合门槛因子」这类叠词
-  [positionedEvidence.detail, combinedDetail, denialEvidence.detail].forEach((detail) => {
+  [positionedEvidence.detail, combinedDetail, floorOnlyEvidence.detail].forEach((detail) => {
     assert.doesNotMatch(detail, /门槛因子/, `轴名不应与「因子」叠词：${detail}`);
     assert.doesNotMatch(detail, /最集中/, `已改用「因子影响力较高」：${detail}`);
   });
@@ -867,7 +1001,7 @@ test('bracket report page shows verdict chain, signal overview and per-reason ro
   const pageWxml = fs.readFileSync(path.join(root, 'miniprogram/pages/bracket/bracket.wxml'), 'utf8');
   const pageWxss = fs.readFileSync(path.join(root, 'miniprogram/pages/bracket/bracket.wxss'), 'utf8');
 
-  // 判定链条：下限 → 结构 → 数据辅助 → 竞技特征（B4.5 准竞技 / B5 竞技），复合推导可视化
+  // 判定链条：下限 → 结构 → 数据辅助 → 竞技特征（B5 的准竞技和 cEDH），复合推导可视化
   assert.match(pageJs, /function buildVerdictSteps\(result\)/);
   assert.match(pageJs, /pushStep\('内容基线', result\.floorBracket, false\)/);
   assert.match(pageJs, /pushStep\('结构强度', result\.assignedWithoutMetrics/);
@@ -896,10 +1030,11 @@ test('bracket report page shows verdict chain, signal overview and per-reason ro
   assert.match(pageWxss, /\.reason-role\s*\{[^}]*white-space:\s*nowrap/);
 
   // 区间定位：hero 档位下方只显示偏弱/中等/偏强（度量文字空则不渲染），证据条对应角色标签
-  // B4.5 与 B5 竞技档 deferred → bandPositioned 为假 → 不渲染区间定位行
+  // B5 deferred → bandPositioned 为假 → 这一行改写它为什么在 B5（超出 B4 上限 / 准竞技 / cEDH）
   assert.match(pageJs, /return '区间定位'/);
   assert.match(pageJs, /const bandPositioned = Boolean\(bandPosition && !bandPosition\.deferred && bandPosition\.tier\)/);
-  assert.match(pageJs, /bandPositionClass: bandPositioned \? `band-\$\{bandPosition\.tier\}` : ''/);
+  assert.match(pageJs, /bandPositionZh: bandPositioned \? bandPosition\.zh : \(result\.unlimitedTierZh \|\| ''\)/);
+  assert.match(pageJs, /bandPositionClass: bandPositioned \? `band-\$\{bandPosition\.tier\}` : \(result\.unlimitedTierZh \? 'band-high' : ''\)/);
   assert.match(pageWxml, /class="band-position \{\{result\.bandPositionClass\}\}" wx:if="\{\{result\.bandPositionZh\}\}"/);
   assert.match(pageWxml, /class="band-position-tier">\{\{result\.bandPositionZh\}\}/);
   assert.match(pageWxml, /class="band-position-metric mono" wx:if="\{\{result\.bandPositionMetricText\}\}">/);
@@ -907,25 +1042,25 @@ test('bracket report page shows verdict chain, signal overview and per-reason ro
   assert.match(pageWxss, /\.band-position\.band-low \.band-position-tier\s*\{[^}]*var\(--cedh-text-soft\)/);
 });
 
-test('Mass land denial creates a deterministic B4 floor', () => {
+test('Mass land denial creates a deterministic B5 floor', () => {
   const result = analyze(['Deck', '1 Armageddon']);
-  assert.equal(result.floorBracket, 4);
-  assert.equal(result.assignedBracket, 4);
+  assert.equal(result.floorBracket, 5, '官方 B1 到 B4 都不许大规模炸地');
+  assert.equal(result.assignedBracket, 5);
   assert.ok(result.evidence.some((item) => item.code === 'MASS_LAND_DENIAL'));
 
   const fall = analyze(['Deck', '1 Fall of the Thran']);
   assert.deepEqual(fall.massLandDenial, ['Fall of the Thran']);
-  assert.equal(fall.floorBracket, 4);
+  assert.equal(fall.floorBracket, 5);
 
   ['Worldfire', 'Apocalypse', 'Bearer of the Heavens', 'Worldpurge', 'Sway of the Stars']
     .forEach((name) => {
       const reset = analyze(['Deck', `1 ${name}`]);
       assert.deepEqual(reset.massLandDenial, [name]);
-      assert.equal(reset.floorBracket, 4);
+      assert.equal(reset.floorBracket, 5);
     });
 });
 
-test('Extra-turn density affects the recommendation without inventing a hard chain', () => {
+test('One extra-turn card stays context, two or more floor at B4 without inventing a hard chain', () => {
   const isolated = analyze(['Deck', '1 Time Warp']);
   const repeated = analyze(['Deck', '1 Time Warp', '1 Temporal Manipulation']);
   const dense = analyze([
@@ -936,10 +1071,22 @@ test('Extra-turn density affects the recommendation without inventing a hard cha
     '1 Nexus of Fate',
   ]);
 
-  assert.equal(isolated.floorBracket, 2);
-  assert.equal(repeated.floorBracket, 2);
-  assert.equal(repeated.assignedBracket, 3);
-  assert.equal(dense.assignedBracket, 4);
+  // 官方 B1 到 B3 最多打算拿一个额外回合：带一张不抬下限，只提醒别反复使用；两张以上一般就超了
+  const extraTurnRule = (result) => result.evidence.find((item) => item.code === 'EXTRA_TURN_CARD');
+  assert.equal(isolated.floorBracket, 1);
+  assert.equal(isolated.assignedBracket, 2);
+  assert.equal(extraTurnRule(isolated).kind, 'context');
+  assert.equal(repeated.floorBracket, 4);
+  assert.equal(repeated.assignedBracket, 4);
+  assert.equal(extraTurnRule(repeated).kind, 'rule');
+  assert.ok(repeated.evidence.every((item) => item.code !== 'EXTRA_TURN_DENSITY'), '两张只触发规则下限，不说成高密度');
+  assert.equal(dense.assignedBracket, 4, '额外回合再多也到不了 B5，那条线只管变局牌和炸地');
+
+  // Time Stretch 一张就给两个额外回合，单带一张也超过了一个。Expropriate 要看别人怎么投票，仍按一张算
+  const stretch = analyze(['Deck', '1 Time Stretch']);
+  assert.equal(stretch.floorBracket, 4);
+  assert.match(extraTurnRule(stretch).detail, /Time Stretch 一张就给两个/);
+  assert.equal(analyze(['Deck', '1 Expropriate']).floorBracket, 1);
   assert.ok(dense.evidence.some((item) => item.code === 'EXTRA_TURN_DENSITY'));
 
   const turnOrderOnly = analyze(['Deck', '1 Aeon Engine']);
@@ -973,16 +1120,17 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
     "1 Thassa's Oracle",
     '89 Forest',
   ];
-  // 竞技升档收紧：刚达竞技阈值（零余量附近）的牌表归 B4.5，不再直接进入 B5
+  // 竞技升档收紧：刚达竞技阈值（零余量附近）的牌表算准竞技（内部值 4.5，对外是 B5），不说成 cEDH
   const competitive = analyze(competitiveDeck);
   assert.equal(competitive.competitiveProfile, true);
   assert.equal(competitive.competitivePromoted, true);
-  assert.equal(competitive.assignedBracket, 4.5, '入门竞技结构余量不足 B5 基准，归 B4.5');
+  assert.equal(competitive.assignedBracket, 4.5, '入门竞技结构余量不足 cEDH 基准，归准竞技');
+  assert.equal(competitive.unlimitedTier, 'fringe', '变局牌超出 B4 上限时，仍按构筑密度写准竞技');
   assert.ok(competitive.competitiveSurplusScore < 0.6);
   assert.ok(competitive.evidence.some((item) => item.code === 'COMPETITIVE_SIGNAL_DENSITY'
-    && item.detail.includes('未达 B5 基准')));
+    && item.detail.includes('未达 cEDH 基准')));
 
-  // 快速法术力、高效导师与免费互动都超出阈值时余量越线，才归 B5
+  // 快速法术力、高效导师与免费互动都超出阈值时余量越线，才算 cEDH
   const stackedDeck = competitiveDeck
     .filter((line) => line !== '89 Forest')
     .concat([
@@ -992,10 +1140,11 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
       '82 Forest',
     ]);
   const stacked = analyze(stackedDeck);
-  assert.equal(stacked.assignedBracket, 5, '余量越过 B5 基准的完整竞技结构才判 B5');
+  assert.equal(stacked.assignedBracket, 5, '余量越过 cEDH 基准的完整竞技结构才算 cEDH');
+  assert.equal(stacked.unlimitedTier, 'cedh');
   assert.ok(stacked.competitiveSurplusScore >= 0.6);
   assert.ok(stacked.evidence.some((item) => item.code === 'COMPETITIVE_SIGNAL_DENSITY'
-    && item.detail.includes('越过 B5 基准')));
+    && item.detail.includes('越过 cEDH 基准')));
 
   const dataHeavyCompetitiveDeck = competitiveDeck
     .map((line) => (line === '89 Forest' ? '89 Midrange Filler' : line));
@@ -1016,7 +1165,7 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
   const poolCommander = analyze(oneAxisShort);
   assert.equal(poolCommander.assignedBeforePromotion, 4);
   assert.equal(poolCommander.competitivePromoted, false);
-  assert.equal(poolCommander.assignedBracket, 4, '主将池成员不再触发任何升档');
+  assert.equal(poolCommander.unlimitedTier, 'rules', '主将池成员不再触发任何升档，进 B5 只因为九张变局牌超出 B4 上限');
   assert.ok(poolCommander.evidence.every((item) => item.code !== 'QUESTIONNAIRE_COMMANDER_POOL'));
 
   const poolB3 = analyze([
@@ -1031,7 +1180,7 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
 
   const banned = competitiveDeck
     .map((line) => (line === '1 Mana Vault' ? '1 Mana Crypt' : line));
-  assert.equal(analyze(banned).assignedBracket, 4);
+  assert.equal(analyze(banned).unlimitedTier, 'rules', '带禁牌的牌表不参与竞技判断，只按变局牌张数归档');
   assert.equal(analyze(banned).legalityStatus, 'needs-fix');
   assert.equal(analyze(banned).competitivePromoted, false);
 
@@ -1083,12 +1232,14 @@ test('Competitive gate recognizes non-blue and command-engine cEDH, not just the
   // 护栏二 · 制胜路径：快速好牌堆但无组合技 / 无统帅区引擎 / 未达极高密度 → 停在 B4
   const toothless = analyzeBracketDeck([
     'Commander', '1 Bear Cub', 'Deck',
-    '1 Sol Ring', '1 Mana Vault', '1 Chrome Mox',
-    '1 Demonic Tutor', '1 Vampiric Tutor', '1 Mystical Tutor',
+    // 五张变局牌，没超出 B4 的上限，停不停在 B4 只看竞技判断
+    '1 Sol Ring', '1 Mana Vault', '1 Lotus Petal',
+    '1 Demonic Tutor', '1 Vampiric Tutor', '1 Diabolic Intent',
     '1 Rhystic Study', '1 Mystic Remora',
-    '1 Force of Will', '1 Fierce Guardianship',
+    '1 Force of Will', '1 Pact of Negation',
     '89 Island',
   ].join('\n')).result;
+  assert.equal(toothless.gameChangers.length, 5);
   assert.equal(toothless.competitiveProfile, false, '无制胜路径的快速好牌堆不应升为竞技');
   assert.equal(toothless.assignedBracket, 4);
 
@@ -1104,7 +1255,8 @@ test('Commander pool membership alone does not change the bracket without the ex
     'Commander',
     ...commanders.map((name) => `1 ${name}`),
     'Deck',
-    '1 Armageddon',
+    // 一张快速法术力永久物把下限放在 B4，正好给升档留出空间。炸地现在直接是 B5，测不出升没升
+    '1 Ancient Tomb',
     `${99 - commanders.length} Forest`,
   ];
 
@@ -1131,7 +1283,7 @@ test('Commander pool membership alone does not change the bracket without the ex
     'Commander',
     '1 Kinnan, Bonder Prodigy',
     'Deck',
-    '1 Armageddon',
+    '1 Ancient Tomb',
     '97 Forest',
   ]);
   assert.equal(kinnanFloor.deckCardCount, 99);
@@ -1140,7 +1292,8 @@ test('Commander pool membership alone does not change the bracket without the ex
 });
 
 test('printing price and curated commander pool cannot turn a B4 deck into B5', () => {
-  const fastMana = ['Sol Ring', 'Mana Vault', 'Chrome Mox', 'Mox Opal', 'Mox Amber'];
+  // 五张变局牌、三张快速法术力永久物，在 B4 的上限以内，档位不会被规则推到 B5
+  const fastMana = ['Sol Ring', 'Mana Vault', 'Chrome Mox', 'Lotus Petal', 'Dark Ritual'];
   const gameChangers = ['Ancient Tomb', 'The One Ring', 'Cyclonic Rift'];
   const filler = Array.from({ length: 55 }, (_, i) => `Filler ${i + 1}`);
   const recognized = [...fastMana, ...gameChangers, ...filler];
@@ -1305,7 +1458,7 @@ test('Mana curve is a reliable one-step support signal and never changes the rul
   });
   assert.equal(floorLocked.curveRaisedStrength, true);
   assert.equal(floorLocked.curveInfluenced, false, 'a floor-locked final bracket must not be attributed to curve');
-  assert.equal(floorLocked.assignedBracket, 4);
+  assert.equal(floorLocked.assignedBracket, 5);
 
   const incomplete = analyze([
     'Commander',
@@ -1426,7 +1579,8 @@ test('confidence reflects judgment reliability, not just input completeness', ()
     graveyardInteraction: false, protection: false, lowCostCardFlow: false, ...o,
   });
 
-  // 硬规则锁定的 B4（4 张 Game Changers），全元数据、收录名单已识别几乎所有单卡、无软性步进 → 应为「高」
+  // 硬规则锁定的 B4（6 张变局牌、3 张快速法术力永久物，正好卡在上限），全元数据、
+  // 收录名单已识别几乎所有单卡、无软性步进 → 应为「高」
   const lockedEntries = [
     { name: 'Ready Land', cmc: 0, typeLine: 'Basic Land — Forest', strengthFeatures: feat({ playableLand: true, nonland: false, turnOneManaLand: true }) },
     { name: 'Rhystic Study', cmc: 3, typeLine: 'Enchantment', strengthFeatures: feat() },
@@ -1453,7 +1607,8 @@ test('confidence reflects judgment reliability, not just input completeness', ()
   ];
   const locked = analyze(lockedDeck, { metadataResult: makeMetadata(lockedEntries) });
   assert.equal(locked.assignedBracket, 4);
-  assert.equal(locked.floorBracket, 4, '4 张 Game Changers 把下限硬锁在 B4');
+  assert.equal(locked.gameChangers.length, 6);
+  assert.equal(locked.floorBracket, 4, '6 张变局牌把下限硬锁在 B4，还没超出 B4 的上限');
   assert.equal(locked.softStepInfluenced, false, '档位来自硬规则而非软性辅助');
   assert.ok(locked.recognitionDensity >= 0.25);
   assert.equal(locked.confidence, 'high', '硬规则锁定 + 数据齐备 + 识别大部分单卡 + 无边界悬置 才配得上高置信度');
@@ -1629,18 +1784,18 @@ test('USD price remains contextual even for a complete multiaxis deck', () => {
   const floorLocked = analyze(floorLockedDeck, { metadataResult: floorLockedMetadata });
   assert.equal(floorLocked.priceRaisedStrength, false);
   assert.equal(floorLocked.priceInfluenced, false, 'a rules floor must remain the visible cause of the final bracket');
-  assert.equal(floorLocked.assignedBracket, 4);
+  assert.equal(floorLocked.assignedBracket, 5);
 });
 
 test('Adding exact hard violations never lowers the bracket floor', () => {
   const base = analyze(['Deck', '1 Forest']);
   const gameChanger = analyze(['Deck', '1 Forest', '1 Farewell']);
-  const manyGameChangers = analyze(['Deck', '1 Farewell', '1 Biorhythm', '1 Rhystic Study', '1 Mystical Tutor']);
+  const manyGameChangers = analyze(['Deck', '1 Farewell', '1 Cyclonic Rift', '1 Rhystic Study', '1 Mystical Tutor']);
   const landDenial = analyze(['Deck', '1 Forest', '1 Ravages of War']);
 
   assert.ok(gameChanger.floorBracket >= base.floorBracket);
   assert.ok(manyGameChangers.floorBracket >= gameChanger.floorBracket);
-  assert.equal(manyGameChangers.floorBracket, 4, 'four Game Changers must exceed the Upgraded allowance');
+  assert.equal(manyGameChangers.floorBracket, 4, 'four Game Changers must exceed the Clash allowance');
   assert.ok(landDenial.floorBracket >= base.floorBracket);
 });
 
@@ -1669,7 +1824,14 @@ test('Free/alt-cost interaction alone caps at B3 and never independently reaches
 });
 
 test('Named Commander bans and Lutri companion status are reported without inventing a bracket', () => {
-  assert.equal(BANNED_CARDS.length, 42);
+  assert.equal(BANNED_CARDS.length, 40);
+  assert.ok(!BANNED_CARDS.includes('Griselbrand') && !BANNED_CARDS.includes('Sylvan Primordial'), '2026-12-14 已解禁');
+  // 强度分级和 EDH hub 各有一份禁牌名单，差一张用户就会看到两个答案
+  const { banlist } = require('../miniprogram/community/shared/catalog');
+  assert.deepEqual(
+    banlist.cards.filter((card) => card.status === '禁用').map((card) => card.name).sort(),
+    BANNED_CARDS.slice().sort(),
+  );
   assert.ok(BANNED_CARDS.includes('Tinker'));
   assert.ok(BANNED_CARDS.includes("Yawgmoth's Bargain"));
   const banned = analyze(['Deck', '1 Mana Crypt']);
@@ -1701,8 +1863,9 @@ test('Every result carries internal version metadata, evidence, confidence bound
   assert.ok(result.evidence.length >= 1);
   assert.ok(result.evidence.every((item) => item.ruleVersion === BRACKET_MANIFEST.ruleVersion));
   assert.equal(result.versions.evaluatorVersion, BRACKET_MANIFEST.evaluatorVersion);
-  assert.equal(BRACKET_MANIFEST.evaluatorVersion, '2.9.0');
-  assert.equal(BRACKET_MANIFEST.dataVersion, 'curated-en-2026-08-28-spellbook-two-card');
+  assert.equal(BRACKET_MANIFEST.evaluatorVersion, '3.0.0');
+  assert.equal(BRACKET_MANIFEST.ruleVersion, 'commander-brackets-2026-12-14');
+  assert.equal(BRACKET_MANIFEST.dataVersion, 'curated-en-2026-12-16-game-changers');
   assert.equal(result.versions.supportedLanguage, 'en');
   assert.equal(result.confidence, 'low');
   assert.equal(result.deckMetrics.estimatedTotalUsd, null);
@@ -1782,7 +1945,7 @@ test('Bracket summaries explain every applied step in natural, branch-specific l
   assert.doesNotMatch(priceSummary, /覆盖 91%|72 张计价牌/);
   assert.doesNotMatch(priceSummary, /\$1,200 的辅助线/);
 
-  // 竞技阈值达标但余量未越过 B5 基准：B4.5 准竞技专属叙述
+  // 竞技阈值达标但余量未越过 cEDH 基准：对外是 B5，说明它属于准竞技
   const thresholdSummary = buildBracketSummary({
     ...base,
     assignedBracket: 4.5,
@@ -1795,7 +1958,8 @@ test('Bracket summaries explain every applied step in natural, branch-specific l
     detectedCombos: [{ speed: 'early' }],
   });
   assert.match(thresholdSummary, /已经达到竞技构筑所需的密度[\s\S]*早期组合技/);
-  assert.match(thresholdSummary, /余量约 25%[\s\S]*未越过 B5 基准[\s\S]*归于B4\.5准竞技强度/);
+  assert.match(thresholdSummary, /余量约 25%[\s\S]*未越过 cEDH 基准[\s\S]*归于B5强度，属于准竞技/);
+  assert.doesNotMatch(thresholdSummary, /4\.5/, '4.5 只在工具内部用，不给用户看');
   assert.doesNotMatch(thresholdSummary, /主将池|预算线/);
 
   const competitiveSummary = buildBracketSummary({
@@ -1811,7 +1975,7 @@ test('Bracket summaries explain every applied step in natural, branch-specific l
     detectedCombos: [{ speed: 'early' }],
   });
   assert.match(competitiveSummary, /快速法术力、高效导师和免费互动[\s\S]*早期组合技/);
-  assert.match(competitiveSummary, /因此归于B5强度/);
+  assert.match(competitiveSummary, /因此归于B5强度，属于 cEDH 构筑/);
 
   const incompleteSummary = buildBracketSummary({
     ...base,
@@ -1835,10 +1999,10 @@ test('Bracket summaries explain every applied step in natural, branch-specific l
     floorBracket: 4,
     structuralStrengthBracket: 1,
     legalityStatus: 'needs-fix',
-    evidence: [{ kind: 'rule', title: '大规模炸地与锁地' }],
+    evidence: [{ kind: 'rule', title: '4 张变局牌' }],
     signals: [],
   });
-  assert.match(legalitySummary, /大规模炸地与锁地[\s\S]*内容基线是 B4/);
+  assert.match(legalitySummary, /4 张变局牌[\s\S]*内容基线是 B4/);
   assert.match(legalitySummary, /暂时归于B4强度/);
   assert.doesNotMatch(legalitySummary, /禁牌|合法|修正/);
 
@@ -1909,9 +2073,10 @@ test('Bracket page and two home entries are wired without creating a Meta page',
   assert.doesNotMatch(bracketWxml, /查看完整证据|details-toggle|details-body|detail-group|combo-row|showDetails/);
   assert.match(bracketWxml, /法术力曲线/);
   assert.match(bracketWxml, /非基本地预估造价（美元）/);
-  // 档位色阶：结果态根类挂 tierClass（小数档点号转连字符），B1→B4.5→B5 冷灰蓝→翡翠→鎏金→燃橙→橙红→绯红渐显竞技
+  // 档位色阶：结果态根类挂 tierClass，冷灰蓝→翡翠→鎏金→燃橙→橙红→绯红。
+  // 官方 B5 里，绯红只给 cEDH，准竞技和超出 B4 上限的牌表用前一级橙红，免得看成同一种强度
   assert.match(bracketWxml, /class="page bracket \{\{result \? 'has-result ' \+ result\.tierClass : 'is-input'\}\}"/);
-  assert.match(bracketJs, /tierClass: `bracket-tier-\$\{String\(result\.assignedBracket\)\.replace\('\.', '-'\)\}`/);
+  assert.match(bracketJs, /tierClass: result\.unlimitedTier && result\.unlimitedTier !== 'cedh' \? 'bracket-tier-4-5' : `bracket-tier-\$\{officialBracket\(result\.assignedBracket\)\}`/);
   [
     ['1', '140,\\s*168,\\s*180'],
     ['2', '73,\\s*179,\\s*128'],
@@ -1998,14 +2163,17 @@ test('Bracket page and two home entries are wired without creating a Meta page',
   assert.match(bracketWxml, /class="result-confidence">依据：\{\{result\.confidenceLabel\}\}/);
   assert.doesNotMatch(bracketWxml, /result\.deckCardCount/);
   assert.match(bracketWxss, /\.result-confidence\s*\{[\s\S]*margin-left:\s*auto[\s\S]*text-align:\s*right/);
+  // 官方只有五档，准竞技不再单独占一个档名。英文名和回合数照 2026-12-14 的官方图表
+  assert.deepEqual(Object.keys(BRACKET_LABELS), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(
+    Object.values(BRACKET_LABELS).map((label) => label.name),
+    ['Exhibition', 'Battlecruiser', 'Clash', 'High-Power', 'Unlimited'],
+  );
   assert.deepEqual(
     [1, 2, 3, 4].map((bracket) => BRACKET_LABELS[bracket].turn),
-    ['牌桌预期：至少玩满 9 回合', '牌桌预期：至少玩满 8 回合', '牌桌预期：至少玩满 6 回合', '牌桌预期：至少玩满 4 回合'],
+    ['牌桌预期：大约玩满 9 回合', '牌桌预期：大约玩满 8 回合', '牌桌预期：大约玩满 7 回合', '牌桌预期：大约玩满 5 回合'],
   );
-  // 准竞技缺少昂贵快速法术力或足够余量，起手爆发达不到成熟 cEDH：只有 B5 能写「任意回合」
-  assert.equal(BRACKET_LABELS[4.5].turn, '工具细分，需与牌桌确认');
-  assert.equal(BRACKET_LABELS[5].turn, '竞技牌桌，可在任意回合结束');
-  assert.notEqual(BRACKET_LABELS[4.5].turn, BRACKET_LABELS[5].turn);
+  assert.equal(BRACKET_LABELS[5].turn, '没有构筑限制，可在任意回合结束');
   assert.doesNotMatch(bracketWxml, /class="meta-item"/);
   assert.doesNotMatch(bracketWxml, /class="signal-strip"/);
   assert.match(bracketWxml, /wx:for="\{\{result\.efficiencyRows\}\}"[\s\S]*wx:for="\{\{result\.coverageRows\}\}"/);
@@ -2195,7 +2363,7 @@ test('组合技快照：命中要两张都在，双面牌两种写法都认', ()
   });
 });
 
-test('长尾组合技收敛成一条证据，并应用工具的保守 B3 内容基线', () => {
+test('长尾组合技收敛成一条证据，并按官方规则把下限放在 B4', () => {
   const B = require('../miniprogram/utils/bracket');
   const { SPELLBOOK_CARD_NAMES, SPELLBOOK_COMBO_ROWS } = require('../miniprogram/config/spellbook-combos');
 
@@ -2226,13 +2394,15 @@ test('长尾组合技收敛成一条证据，并应用工具的保守 B3 内容�
   assert.ok(fourResult.floorBracket >= 4,
     `${four.cards.join(' + ')} 是四级桌组合技，下限却只有 ${fourResult.floorBracket}`);
 
-  // 映射为 1 的配方仍应用本工具的保守 B3 基线；不是官方认定的档位。
-  const one = longTail.find((row) => row.bracket === 1);
-  if (one) {
-    const oneResult = evaluate(one.cards);
-    assert.equal(oneResult.floorBracket, 3,
-      `${one.cards.join(' + ')} 的工具基线应为 3，实际 ${oneResult.floorBracket}`);
-  }
+  // 组合技库自己标到 1 至 3 的配方，下限同样是 4：官方 B1 到 B3 都不许有意带两卡组合技
+  [1, 2, 3].forEach((bracket) => {
+    const row = longTail.find((item) => item.bracket === bracket);
+    if (!row) return;
+    const rowResult = evaluate(row.cards);
+    assert.ok(rowResult.floorBracket >= 4,
+      `${row.cards.join(' + ')} 的下限应为 4，实际 ${rowResult.floorBracket}`);
+    assert.equal(spellbookEvidence(rowResult)[0].minimumBracket, 4);
+  });
 
   // 一副能命中很多条的牌：证据必须仍然只有**一条**。
   // 逐条铺开会把判定依据冲垮，用户看到的是一面墙而不是理由。
@@ -2252,7 +2422,8 @@ test('长尾组合技收敛成一条证据，并应用工具的保守 B3 内容�
   // 卡名、分类、省略数和条件说明共用 150 字预算；长名称时减少举例。
   assert.ok(lines[0].detail.length < 150,
     `证据正文 ${lines[0].detail.length} 字，超过 150 字预算`);
-  assert.match(lines[0].detail, /需核对启动资源与额外条件/);
+  assert.match(lines[0].detail, /需核对启动条件/);
+  assert.doesNotMatch(lines[0].detail, /[；;]/);
   // 证据里点名的卡必须真的在牌表里（与 invariants.suite.js 的那条不变量同源）
   const deckKeys = new Set(B.parseBracketDeck(
     `${wide.map((n) => `1 ${n}`).join('\n')}\n\n1 Kinnan, Bonder Prodigy`,

@@ -188,8 +188,9 @@
   color: rgba(255, 254, 250, 0.58);
 }
 
-.deck-input::placeholder {
-  color: rgba(255, 254, 250, 0.24);
+/* 微信的 textarea 是自定义组件，不认 ::placeholder，要用 placeholder-class */
+.deck-placeholder {
+  color: var(--cedh-text-soft);
 }
 
 .input-limit-note {

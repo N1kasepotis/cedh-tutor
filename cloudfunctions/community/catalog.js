@@ -1,7 +1,13 @@
 'use strict';
-// Source snapshot, not a live rules feed. Updating the list creates a new voting round.
+// Source snapshot, not a live rules feed. `updatedAt` is the official change shown to players,
+// `checkedAt` is when the snapshot was last compared with the official list.
+// `round` is the voting round, not the snapshot date. Removing cards does not change the question on the
+// others, so their votes carry over. A new round needs the cloud function redeployed first, and votes from
+// older app versions stop counting after that.
 const banlist = {
-  checkedAt: '2026-09-09',
+  updatedAt: '2026-12-14',
+  checkedAt: '2026-12-16',
+  change: '这次更新解禁 Griselbrand 和 Sylvan Primordial，没有新增禁牌',
   round: 'commander-2026-09-09',
   format: 'Commander',
   source: 'https://magic.wizards.com/en/banned-restricted-list',
@@ -23,7 +29,6 @@ const banlist = {
     'Fastbond',
     'Flash',
     'Golos, Tireless Pilgrim',
-    'Griselbrand',
     'Hullbreacher',
     'Iona, Shield of Emeria',
     'Karakas',
@@ -45,7 +50,6 @@ const banlist = {
     'Rofellos, Llanowar Emissary',
     'Shahrazad',
     'Sundering Titan',
-    'Sylvan Primordial',
     'Time Vault',
     'Time Walk',
     'Tinker',

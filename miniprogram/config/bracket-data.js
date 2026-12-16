@@ -3,24 +3,32 @@
 // 官方基线：
 // - https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-october-21-2025
 // - https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-february-9-2026
+// - https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
+// - https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026
 // - https://magic.wizards.com/en/banned-restricted-list
+// 2026-12-14 的规则（官方图表原文）：B1 和 B2 不用变局牌；B3 最多 3 张，且不能是快速法术力永久物类；
+// B4 最多 6 张，其中快速法术力永久物类最多 3 张；B1 到 B3 最多打算拿一个额外回合，
+// 不能有两张牌就形成循环、锁场或获胜的组合技；B1 到 B4 都不能大规模炸地；B5 没有构筑限制。
+
+const { GAME_CHANGERS, GAME_CHANGER_CATEGORIES } = require('./game-changers');
 
 const BRACKET_MANIFEST = Object.freeze({
   schemaVersion: 1,
-  ruleVersion: 'commander-brackets-2026-02-09',
-  dataVersion: 'curated-en-2026-08-28-spellbook-two-card',
-  // 2.9.0：牌张法术力值合计不再被当作启动成本或早期启动证据。
-  evaluatorVersion: '2.9.0',
+  ruleVersion: 'commander-brackets-2026-12-14',
+  dataVersion: 'curated-en-2026-12-16-game-changers',
+  // 3.0.0：内容基线换成 2026-12-14 的官方规则，档名跟着改。构筑强度的启发式阈值没有动。
+  evaluatorVersion: '3.0.0',
   supportedLanguage: 'en',
 });
 
-// 区间定位：档位内部再分「偏弱 / 中等 / 偏强」（B4.5 与 B5 竞技档暂不区分，待赛事 meta 分析加入）。
+// 区间定位：档位内部再分「偏弱 / 中等 / 偏强」（B5 的三段暂不区分，待赛事 meta 分析加入）。
 // 位置分数复用信号轴，是产品启发式指标，不是实战强度的统计估计：
 // B1–B3 取向上一档判定门槛的推进度按 accumulationSpan 归一（约两个门槛宽度的总推进 = 区间顶部），
 // B4 取四项信号达成度均值的平方，不是联合概率，也不能代替逐项条件检查。
 // 切点只在人工构造的阶梯牌表上检查分布，未经真实牌表或对局结果校准。
 // promotion 同时是档位判定门槛：结构判定只有超过 B4 偏强（联合接近度 ≥ cuts.high）才可能离开 B4；
-// 达到竞技特征后余量 ≥ b5SurplusMin 才判 B5，否则归 B4.5 准竞技；余量落在 ±b5SurplusBand 内时置信度说明贴线。
+// 达到竞技特征后都进官方 B5，余量 ≥ b5SurplusMin 算 cEDH，否则算准竞技（内部值 4.5）；
+// 余量落在 ±b5SurplusBand 内时置信度说明贴线。
 const BAND_POSITION_CONFIG = Object.freeze({
   labels: Object.freeze({
     low: Object.freeze({ key: 'low', zh: '偏弱', segment: '下段' }),
@@ -33,71 +41,23 @@ const BAND_POSITION_CONFIG = Object.freeze({
   promotion: Object.freeze({ b5SurplusMin: 0.6, b5SurplusBand: 0.08 }),
 });
 
+// 英文是官方档名。官方简中赛制页上五档还是英文，中文是本产品的说明，官方译名出来后再对齐。
 const BRACKET_LABELS = Object.freeze({
-  1: { name: 'Exhibition', zh: '主题展示', turn: '牌桌预期：至少玩满 9 回合' },
-  2: { name: 'Core', zh: '核心', turn: '牌桌预期：至少玩满 8 回合' },
-  3: { name: 'Upgraded', zh: '强化', turn: '牌桌预期：至少玩满 6 回合' },
-  4: { name: 'Optimized', zh: '优化', turn: '牌桌预期：至少玩满 4 回合' },
-  4.5: { name: 'Fringe cEDH', zh: '准竞技', turn: '工具细分，需与牌桌确认' },
-  5: { name: 'cEDH', zh: '竞技', turn: '竞技牌桌，可在任意回合结束' },
+  1: { name: 'Exhibition', zh: '主题展示', turn: '牌桌预期：大约玩满 9 回合' },
+  2: { name: 'Battlecruiser', zh: '循序推进', turn: '牌桌预期：大约玩满 8 回合' },
+  3: { name: 'Clash', zh: '正面交锋', turn: '牌桌预期：大约玩满 7 回合' },
+  4: { name: 'High-Power', zh: '高强度', turn: '牌桌预期：大约玩满 5 回合' },
+  5: { name: 'Unlimited', zh: '无限制', turn: '没有构筑限制，可在任意回合结束' },
 });
 
-// 2025-10-21 官方完整更新，叠加 2026-02-09 新增 Farewell / Biorhythm。
-const GAME_CHANGERS = Object.freeze([
-  'Drannith Magistrate',
-  'Humility',
-  "Serra's Sanctum",
-  'Smothering Tithe',
-  'Enlightened Tutor',
-  "Teferi's Protection",
-  'Consecrated Sphinx',
-  'Cyclonic Rift',
-  'Force of Will',
-  'Fierce Guardianship',
-  'Gifts Ungiven',
-  'Intuition',
-  'Mystical Tutor',
-  'Narset, Parter of Veils',
-  'Rhystic Study',
-  "Thassa's Oracle",
-  'Ad Nauseam',
-  "Bolas's Citadel",
-  'Braids, Cabal Minion',
-  'Demonic Tutor',
-  'Imperial Seal',
-  'Necropotence',
-  'Opposition Agent',
-  'Orcish Bowmasters',
-  'Tergrid, God of Fright',
-  'Vampiric Tutor',
-  'Gamble',
-  "Jeska's Will",
-  'Underworld Breach',
-  'Crop Rotation',
-  "Gaea's Cradle",
-  'Natural Order',
-  'Seedborn Muse',
-  'Survival of the Fittest',
-  'Worldly Tutor',
-  'Aura Shards',
-  'Coalition Victory',
-  'Grand Arbiter Augustin IV',
-  'Notion Thief',
-  'Ancient Tomb',
-  'Chrome Mox',
-  'Field of the Dead',
-  'Glacial Chasm',
-  'Grim Monolith',
-  "Lion's Eye Diamond",
-  'Mana Vault',
-  "Mishra's Workshop",
-  'Mox Diamond',
-  'Panoptic Mirror',
-  'The One Ring',
-  'The Tabernacle at Pendrell Vale',
-  'Farewell',
-  'Biorhythm',
-]);
+// 官方 B5 包含但不限于 cEDH。工具把落在 B5 的牌表再分三段，只说明它为什么在 B5，不是官方档位。
+const UNLIMITED_TIERS = Object.freeze({
+  rules: Object.freeze({ zh: '超出 B4 上限' }),
+  fringe: Object.freeze({ zh: '准竞技' }),
+  cedh: Object.freeze({ zh: 'cEDH' }),
+});
+
+// 变局牌清单和五类在 config/game-changers.js，这里和禁牌页共用那一份。
 
 // 当前官方 Commander 具名禁牌；Conspiracy / ante / 冒犯性牌等类别禁令不在轻量名字集内。
 const BANNED_CARDS = Object.freeze([
@@ -113,7 +73,6 @@ const BANNED_CARDS = Object.freeze([
   'Fastbond',
   'Flash',
   'Golos, Tireless Pilgrim',
-  'Griselbrand',
   'Hullbreacher',
   'Iona, Shield of Emeria',
   'Karakas',
@@ -135,7 +94,6 @@ const BANNED_CARDS = Object.freeze([
   'Rofellos, Llanowar Emissary',
   'Shahrazad',
   'Sundering Titan',
-  'Sylvan Primordial',
   'Time Vault',
   'Time Walk',
   'Tinker',
@@ -204,6 +162,10 @@ const EXTRA_TURNS = Object.freeze([
   'Chance for Glory',
   'Stitch in Time',
 ]);
+
+// 一张牌按牌面打一次就给两个额外回合。要靠反复使用、投票或掷硬币才可能多拿的不算，
+// 官方拿 Ral Zarek 举过例：理论上能拿五个回合，不等于打算拿。
+const DOUBLE_EXTRA_TURNS = Object.freeze(['Time Stretch']);
 
 const SIGNAL_GROUPS = Object.freeze({
   fastMana: Object.freeze({
@@ -375,11 +337,14 @@ module.exports = {
   BRACKET_MANIFEST,
   BRACKET_LABELS,
   BAND_POSITION_CONFIG,
+  UNLIMITED_TIERS,
   GAME_CHANGERS,
+  GAME_CHANGER_CATEGORIES,
   BANNED_CARDS,
   BANNED_AS_COMPANION,
   MASS_LAND_DENIAL,
   EXTRA_TURNS,
+  DOUBLE_EXTRA_TURNS,
   SIGNAL_GROUPS,
   TOP_COMBO_FAMILIES,
   KNOWN_COMBOS,

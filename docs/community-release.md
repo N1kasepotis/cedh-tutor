@@ -105,13 +105,15 @@
 
 ## 数据来源与规则快照
 
-Commander 禁表核对于 2026-09-09，包含 42 张全面禁用牌及 Lutri 的行侣限制，并另列类别限制；不以“未在列表中”推断合法性，不杜撰禁用理由。[官方列表](https://magic.wizards.com/en/banned-restricted-list)、[Lutri 限定说明](https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-february-9-2026)
+Commander 禁表核对于 2026-12-16，包含 40 张全面禁用牌及 Lutri 的行侣限制，并另列类别限制；不以“未在列表中”推断合法性，不杜撰禁用理由。[官方列表](https://magic.wizards.com/en/banned-restricted-list)、[Lutri 限定说明](https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-february-9-2026)
 
 名片保存具体 print ID 与其真实语言、卡图、画师；oracle ID 用来判断同牌不同版本。不会把某语言的文字贴到另一语言的卡图上。Scryfall 无该语言/卡图时明确展示空结果或错误。[卡牌搜索与印刷版本](https://scryfall.com/docs/api/cards/search)
 
 开手题整理自公开讨论（Play to Win 播客的起手测试、Matt Sperling 在 TopDeck.gg 的调度文章），页面显示的是来源的判断和按回合写出的理由，不是计算器证明的最优解；社区票数单独显示，也不标成规则答案。牌张于 2026-09-14 按 Scryfall 核对 Commander 合法性，测试挡住当前禁牌表里的牌。
 
 2026-09-14 开手题 ID 整体更换，旧的三道自拟题不再接受投票。云函数按 `catalog.js` 判定题目是否存在，需要用同步后的副本重新部署 `community`，新题才能投票；部署前服务端不认这些题号（返回 `INVALID_VOTE`）：练习页不显示社区票数，也不报错；禁牌表遇到未开放的轮次显示“这一轮投票暂未开放”。
+
+2026-12-14 官方解禁 Griselbrand 和 Sylvan Primordial，客户端和 `cloudfunctions/community/catalog.js` 已同步移除这两张，投票轮次仍是 `commander-2026-09-09`。其余的牌题号没变，旧票接着算，不需要为此重新部署 `community`。线上旧副本里那两张牌的题号只是没有入口，不影响读票。变局牌名单、卡图和中文名只在小程序包里，云函数用不到。
 
 ## 2026-09-14 云函数重新部署
 

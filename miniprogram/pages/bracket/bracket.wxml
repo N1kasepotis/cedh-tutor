@@ -40,6 +40,7 @@
             disable-default-padding="{{true}}"
             aria-label="英文 Commander 牌表"
             placeholder="粘贴你想测试强度的套牌"
+            placeholder-class="deck-placeholder"
             bindinput="handleDeckInput"
           ></textarea>
         </view>

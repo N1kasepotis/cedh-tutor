@@ -84,13 +84,6 @@ module.exports = {
     "art": "https://cards.scryfall.io/art_crop/front/1/f/1fa48620-4c3d-4f75-be1f-c12c4aa59f51.jpg?1783932945",
     "artist": "Joseph Meehan"
   },
-  "griselbrand": {
-    "printId": "4069e510-f3f3-4668-9f13-3546fa9bc7c3",
-    "name": "Griselbrand",
-    "image": "https://cards.scryfall.io/normal/front/4/0/4069e510-f3f3-4668-9f13-3546fa9bc7c3.jpg?1783908139",
-    "art": "https://cards.scryfall.io/art_crop/front/4/0/4069e510-f3f3-4668-9f13-3546fa9bc7c3.jpg?1783908139",
-    "artist": "Igor Kieryluk"
-  },
   "hullbreacher": {
     "printId": "4df8aabc-7fcb-4b7b-980b-18f499e6c170",
     "name": "Hullbreacher",
@@ -237,13 +230,6 @@ module.exports = {
     "image": "https://cards.scryfall.io/normal/front/a/2/a2ebb5d3-72b1-411d-8c90-83dac5b37898.jpg?1783930094",
     "art": "https://cards.scryfall.io/art_crop/front/a/2/a2ebb5d3-72b1-411d-8c90-83dac5b37898.jpg?1783930094",
     "artist": "Grzegorz Rutkowski"
-  },
-  "sylvan-primordial": {
-    "printId": "0483c869-38dc-4b0b-82f3-dd08a1ab985f",
-    "name": "Sylvan Primordial",
-    "image": "https://cards.scryfall.io/normal/front/0/4/0483c869-38dc-4b0b-82f3-dd08a1ab985f.jpg?1783940114",
-    "art": "https://cards.scryfall.io/art_crop/front/0/4/0483c869-38dc-4b0b-82f3-dd08a1ab985f.jpg?1783940114",
-    "artist": "Stephan Martiniere"
   },
   "time-vault": {
     "printId": "c367ffc1-8084-45a1-87d5-22183604d1cb",
