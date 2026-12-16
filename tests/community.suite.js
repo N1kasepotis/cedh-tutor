@@ -341,6 +341,17 @@ test('Game Changers view reads the shared list, has a real print for every card 
     assert.match(value, /^[\u4e00-\u9fff·]+$/, `${name} 的中文名不像印刷牌名：${value}`);
   }
   for (const name of ['Black Lotus', "Gaea's Cradle", 'Demonic Consultation']) assert.equal(zh[name], undefined);
+
+  // 用户 2026-12-16 定：一律写 Game Changer，不用官方中文译名。先去掉注释，注释里要解释这件事
+  const mini = path.join(__dirname, '../miniprogram');
+  for (const file of [
+    'community/pages/banlist/index.js', 'community/pages/banlist/index.wxml', 'community/pages/banlist/index.json',
+    'community/pages/hub/index.js', 'config/game-changers.js', 'config/bracket-data.js',
+    'utils/bracket.js', 'pages/bracket/bracket.js', 'pages/bracket/bracket.wxml',
+  ]) {
+    const copy = fs.readFileSync(path.join(mini, file), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(copy, /变局牌|主宰牌/, `${file} 应写 Game Changer`);
+  }
 });
 
 test('ban list page switches lists with one search, keeps votes to banned cards and returns to the same row', () => {
@@ -381,7 +392,7 @@ test('ban list page switches lists with one search, keeps votes to banned cards 
   assert.deepEqual([page.data.view, page.data.cards.length, page.data.changerCount], ['banned', 41, 59]);
   assert.deepEqual(page.data.changerGroups.map((group) => group.cards.length), [17, 15, 11, 12, 4]);
 
-  // 解禁的牌在禁牌里搜不到，但页面知道它去了变局牌，切过去不用重打
+  // 解禁的牌在禁牌里搜不到，但页面知道它去了 Game Changer，切过去不用重打
   type(page, 'Griselbrand');
   assert.deepEqual([page.data.cards.length, page.data.changerCount], [0, 1]);
   tap(page, 'selectView', { view: 'changers' });
@@ -396,7 +407,7 @@ test('ban list page switches lists with one search, keeps votes to banned cards 
   type(page, '');
   assert.equal(page.data.changerCount, 59);
 
-  // 变局牌不投票，返回时回到刚才那一行
+  // Game Changer 不投票，返回时回到刚才那一行
   tap(page, 'select', { id: 'mox-opal' });
   assert.deepEqual([page.data.selected.name, page.data.pollId], ['Mox Opal', '']);
   assert.match(page.data.selected.category, /Permanent Fast Mana[\s\S]*B3 不能用，B4 最多 3 张/);
@@ -1439,7 +1450,7 @@ test('marginal actions sit centered at the bottom of their page or block', () =>
     ['components/poll/index.wxml', 'retract', '撤票', '比例不计入未表态票'],
     ['pages/banlist/index.wxml', 'source', '复制公告链接', '<community-poll'],
     ['pages/banlist/index.wxml', 'source', '复制官方禁牌表链接', '适用 Commander 赛制'],
-    ['pages/banlist/index.wxml', 'source', '复制官方变局牌公告链接', '分类和英文类名来自官方公告'],
+    ['pages/banlist/index.wxml', 'source', '复制官方 Game Changer 公告链接', '分类和英文类名来自官方公告'],
     ['pages/swaps/index.wxml', 'remove', '删除', 'bindtap="edit"'],
     ['pages/hands/index.wxml', 'copySource', '复制来源链接', 'class="credit"'],
   ];
@@ -1480,7 +1491,7 @@ test('EDH hub release sweep: dark bounce background, lean entry, labelled inputs
   for (const [file, pattern] of [
     ['pages/passport/index.wxml', /placeholder="\{\{reasonHints\[index\]\}\}"\s+aria-label="\{\{item\}\}的短评"/],
     ['pages/banlist/index.wxml', /placeholder="搜索牌名，例如 Mana Crypt"\s+aria-label="搜索禁牌"/],
-    ['pages/banlist/index.wxml', /placeholder="搜索牌名，例如 Rhystic Study"\s+aria-label="搜索变局牌"/],
+    ['pages/banlist/index.wxml', /placeholder="搜索牌名，例如 Rhystic Study"\s+aria-label="搜索 Game Changer"/],
     ['components/card-picker/index.wxml', /placeholder="中英文牌名"\s+aria-label="搜索单卡"/],
     ['pages/swaps/index.wxml', /placeholder="这张牌在哪些对局有用，是否值得保留"\s+aria-label="复盘这次调牌"/],
   ]) {

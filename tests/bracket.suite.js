@@ -167,12 +167,12 @@ test('Game Changers use the December 14, 2026 snapshot and normalize curved apos
   [
     'Griselbrand', 'Sylvan Primordial', 'Entomb', 'Demonic Consultation', 'Tainted Pact',
     'Displacer Kitten', 'Mana Drain', 'Mox Opal', 'Mox Amber', 'Gemstone Caverns', 'Farewell',
-  ].forEach((name) => assert.ok(GAME_CHANGERS.includes(name), `${name} 应在变局牌名单里`));
+  ].forEach((name) => assert.ok(GAME_CHANGERS.includes(name), `${name} 应在 Game Changer 名单里`));
   [
     'Biorhythm', 'Coalition Victory', 'Consecrated Sphinx', 'Panoptic Mirror',
     'Food Chain', 'Deflecting Swat', 'Expropriate',
-  ].forEach((name) => assert.ok(!GAME_CHANGERS.includes(name), `${name} 不该在变局牌名单里`));
-  // 解禁的两张直接进了变局牌，一张牌不能同时在两份名单上
+  ].forEach((name) => assert.ok(!GAME_CHANGERS.includes(name), `${name} 不该在 Game Changer 名单里`));
+  // 解禁的两张直接进了 Game Changer，一张牌不能同时在两份名单上
   assert.deepEqual(GAME_CHANGERS.filter((name) => BANNED_CARDS.includes(name)), []);
 
   const result = analyze([
@@ -201,7 +201,7 @@ test('官方构筑规则的每条边界两侧都落在对应档位', () => {
 
   const gameChangerRule = (result) => result.evidence.find((item) => item.code.startsWith('GAME_CHANGER'));
   [
-    // [普通变局牌张数, 快速法术力永久物张数, 最低档位, 证据代码]
+    // [普通 Game Changer 张数, 快速法术力永久物张数, 最低档位, 证据代码]
     [1, 0, 3, 'GAME_CHANGER_PRESENT'],
     [3, 0, 3, 'GAME_CHANGER_PRESENT'],
     [4, 0, 4, 'GAME_CHANGER_OVER_LIMIT'],
@@ -218,10 +218,10 @@ test('官方构筑规则的每条边界两侧都落在对应档位', () => {
     const label = `${plainCount} 张普通加 ${fastCount} 张快速法术力永久物`;
     assert.equal(result.floorBracket, floor, label);
     assert.equal(gameChangerRule(result).code, code, label);
-    // 快速法术力永久物的线更严，标题里写出来，否则会看到 1 张变局牌却是 B4
+    // 快速法术力永久物的线更严，标题里写出来，否则会看到 1 张 Game Changer 却是 B4
     let note = '';
-    if (fastCount) note = plainCount ? `（${fastCount} 张快速法术力永久物）` : '（快速法术力永久物）';
-    assert.equal(gameChangerRule(result).title, `${plainCount + fastCount} 张变局牌${note}`, label);
+    if (fastCount) note = plainCount ? `（${fastCount} 张快速法术力）` : '（快速法术力）';
+    assert.equal(gameChangerRule(result).title, `${plainCount + fastCount} 张 Game Changer${note}`, label);
     assert.ok(gameChangerRule(result).detail.endsWith(`最低 B${floor}`), label);
     // 超出上限只说明归哪一档，不冒充竞技判断
     assert.equal(result.competitivePromoted, false, label);
@@ -267,7 +267,7 @@ test('超出 B4 上限的牌表归 B5，但不说成达到 cEDH 水准', () => {
   const mixed = buildBracketSummary(analyze([
     'Commander', '1 Bear Cub', 'Deck', '1 Demonic Consultation', "1 Thassa's Oracle", '97 Forest',
   ]));
-  assert.match(mixed, /因为检测到 2 张变局牌和 [A-Z]/);
+  assert.match(mixed, /因为检测到 2 张 Game Changer 和 [A-Z]/);
 });
 
 test('判定链条逐步不降，最后一步就是结论', () => {
@@ -451,7 +451,7 @@ test('Known combo matching is exact, order-independent, and never fires on a par
   ]);
   assert.ok(threeCardPackage.evidence.every((item) => !(item.code.startsWith('COMBO_FAMILY') && item.kind === 'rule')),
     'the three-card package is not a two-card hard violation');
-  assert.equal(threeCardPackage.floorBracket, 4, "Lion's Eye Diamond 属于快速法术力永久物，下限来自变局牌规则");
+  assert.equal(threeCardPackage.floorBracket, 4, "Lion's Eye Diamond 属于快速法术力永久物，下限来自 Game Changer 规则");
   assert.equal(threeCardPackage.assignedBracket, 4);
 });
 
@@ -893,7 +893,7 @@ test('Band position splits every bracket into balanced 偏弱/中等/偏强 with
   assertBalanced('B1', b1Tiers);
 
   // B3：入档仅靠 2 张快速法术力，逐步逼近 B4 的多条门槛。第三张用 Dark Ritual：
-  // Mox Amber 已是变局牌里的快速法术力永久物，放进来下限直接到 B4，量不到结构
+  // Mox Amber 已是 Game Changer 里的快速法术力永久物，放进来下限直接到 B4，量不到结构
   const b3Base = ['Sol Ring', 'Lotus Petal'];
   const b3Tiers = runLadder('B3', 3, [
     b3Base,
@@ -1080,7 +1080,7 @@ test('One extra-turn card stays context, two or more floor at B4 without inventi
   assert.equal(repeated.assignedBracket, 4);
   assert.equal(extraTurnRule(repeated).kind, 'rule');
   assert.ok(repeated.evidence.every((item) => item.code !== 'EXTRA_TURN_DENSITY'), '两张只触发规则下限，不说成高密度');
-  assert.equal(dense.assignedBracket, 4, '额外回合再多也到不了 B5，那条线只管变局牌和炸地');
+  assert.equal(dense.assignedBracket, 4, '额外回合再多也到不了 B5，那条线只管 Game Changer 和炸地');
 
   // Time Stretch 一张就给两个额外回合，单带一张也超过了一个。Expropriate 要看别人怎么投票，仍按一张算
   const stretch = analyze(['Deck', '1 Time Stretch']);
@@ -1125,7 +1125,7 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
   assert.equal(competitive.competitiveProfile, true);
   assert.equal(competitive.competitivePromoted, true);
   assert.equal(competitive.assignedBracket, 4.5, '入门竞技结构余量不足 cEDH 基准，归准竞技');
-  assert.equal(competitive.unlimitedTier, 'fringe', '变局牌超出 B4 上限时，仍按构筑密度写准竞技');
+  assert.equal(competitive.unlimitedTier, 'fringe', 'Game Changer 超出 B4 上限时，仍按构筑密度写准竞技');
   assert.ok(competitive.competitiveSurplusScore < 0.6);
   assert.ok(competitive.evidence.some((item) => item.code === 'COMPETITIVE_SIGNAL_DENSITY'
     && item.detail.includes('未达 cEDH 基准')));
@@ -1165,7 +1165,7 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
   const poolCommander = analyze(oneAxisShort);
   assert.equal(poolCommander.assignedBeforePromotion, 4);
   assert.equal(poolCommander.competitivePromoted, false);
-  assert.equal(poolCommander.unlimitedTier, 'rules', '主将池成员不再触发任何升档，进 B5 只因为九张变局牌超出 B4 上限');
+  assert.equal(poolCommander.unlimitedTier, 'rules', '主将池成员不再触发任何升档，进 B5 只因为九张 Game Changer 超出 B4 上限');
   assert.ok(poolCommander.evidence.every((item) => item.code !== 'QUESTIONNAIRE_COMMANDER_POOL'));
 
   const poolB3 = analyze([
@@ -1180,7 +1180,7 @@ test('B1 and B5 are inferred conservatively without a declared environment', () 
 
   const banned = competitiveDeck
     .map((line) => (line === '1 Mana Vault' ? '1 Mana Crypt' : line));
-  assert.equal(analyze(banned).unlimitedTier, 'rules', '带禁牌的牌表不参与竞技判断，只按变局牌张数归档');
+  assert.equal(analyze(banned).unlimitedTier, 'rules', '带禁牌的牌表不参与竞技判断，只按 Game Changer 张数归档');
   assert.equal(analyze(banned).legalityStatus, 'needs-fix');
   assert.equal(analyze(banned).competitivePromoted, false);
 
@@ -1232,7 +1232,7 @@ test('Competitive gate recognizes non-blue and command-engine cEDH, not just the
   // 护栏二 · 制胜路径：快速好牌堆但无组合技 / 无统帅区引擎 / 未达极高密度 → 停在 B4
   const toothless = analyzeBracketDeck([
     'Commander', '1 Bear Cub', 'Deck',
-    // 五张变局牌，没超出 B4 的上限，停不停在 B4 只看竞技判断
+    // 五张 Game Changer，没超出 B4 的上限，停不停在 B4 只看竞技判断
     '1 Sol Ring', '1 Mana Vault', '1 Lotus Petal',
     '1 Demonic Tutor', '1 Vampiric Tutor', '1 Diabolic Intent',
     '1 Rhystic Study', '1 Mystic Remora',
@@ -1292,7 +1292,7 @@ test('Commander pool membership alone does not change the bracket without the ex
 });
 
 test('printing price and curated commander pool cannot turn a B4 deck into B5', () => {
-  // 五张变局牌、三张快速法术力永久物，在 B4 的上限以内，档位不会被规则推到 B5
+  // 五张 Game Changer、三张快速法术力永久物，在 B4 的上限以内，档位不会被规则推到 B5
   const fastMana = ['Sol Ring', 'Mana Vault', 'Chrome Mox', 'Lotus Petal', 'Dark Ritual'];
   const gameChangers = ['Ancient Tomb', 'The One Ring', 'Cyclonic Rift'];
   const filler = Array.from({ length: 55 }, (_, i) => `Filler ${i + 1}`);
@@ -1579,7 +1579,7 @@ test('confidence reflects judgment reliability, not just input completeness', ()
     graveyardInteraction: false, protection: false, lowCostCardFlow: false, ...o,
   });
 
-  // 硬规则锁定的 B4（6 张变局牌、3 张快速法术力永久物，正好卡在上限），全元数据、
+  // 硬规则锁定的 B4（6 张 Game Changer、3 张快速法术力永久物，正好卡在上限），全元数据、
   // 收录名单已识别几乎所有单卡、无软性步进 → 应为「高」
   const lockedEntries = [
     { name: 'Ready Land', cmc: 0, typeLine: 'Basic Land — Forest', strengthFeatures: feat({ playableLand: true, nonland: false, turnOneManaLand: true }) },
@@ -1608,7 +1608,7 @@ test('confidence reflects judgment reliability, not just input completeness', ()
   const locked = analyze(lockedDeck, { metadataResult: makeMetadata(lockedEntries) });
   assert.equal(locked.assignedBracket, 4);
   assert.equal(locked.gameChangers.length, 6);
-  assert.equal(locked.floorBracket, 4, '6 张变局牌把下限硬锁在 B4，还没超出 B4 的上限');
+  assert.equal(locked.floorBracket, 4, '6 张 Game Changer 把下限硬锁在 B4，还没超出 B4 的上限');
   assert.equal(locked.softStepInfluenced, false, '档位来自硬规则而非软性辅助');
   assert.ok(locked.recognitionDensity >= 0.25);
   assert.equal(locked.confidence, 'high', '硬规则锁定 + 数据齐备 + 识别大部分单卡 + 无边界悬置 才配得上高置信度');
@@ -1999,10 +1999,10 @@ test('Bracket summaries explain every applied step in natural, branch-specific l
     floorBracket: 4,
     structuralStrengthBracket: 1,
     legalityStatus: 'needs-fix',
-    evidence: [{ kind: 'rule', title: '4 张变局牌' }],
+    evidence: [{ kind: 'rule', title: '4 张 Game Changer' }],
     signals: [],
   });
-  assert.match(legalitySummary, /4 张变局牌[\s\S]*内容基线是 B4/);
+  assert.match(legalitySummary, /4 张 Game Changer[\s\S]*内容基线是 B4/);
   assert.match(legalitySummary, /暂时归于B4强度/);
   assert.doesNotMatch(legalitySummary, /禁牌|合法|修正/);
 

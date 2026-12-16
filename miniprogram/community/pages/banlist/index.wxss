@@ -38,7 +38,7 @@
 .studio input.ban-search {
   margin: 22rpx 0 30rpx;
 }
-/* 每档能带几张变局牌：左列档位等宽，右列可以折行 */
+/* 每档能带几张 Game Changer：左列档位等宽，右列可以折行 */
 .limit-list {
   margin-top: 24rpx;
   border-top: var(--cedh-hairline);
@@ -63,7 +63,7 @@
   min-width: 0;
   color: var(--cedh-text);
 }
-/* 变局牌：59 张按五类排成紧凑的行，缩略图认牌，点开看大图 */
+/* Game Changer：59 张按五类排成紧凑的行，缩略图认牌，点开看大图 */
 /* 张数始终留在右边，类名太长就在自己那一栏里折行 */
 .changer-heading {
   flex-wrap: nowrap;

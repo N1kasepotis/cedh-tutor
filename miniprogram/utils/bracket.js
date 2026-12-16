@@ -667,7 +667,7 @@ function signalBand(signals) {
   const command = counts.commandZoneEngine || 0;
   // 免费互动是反应性/保护性的：它护住一套打法，本身不构成打法。因此单独的替费密度不足以
   // 独立进 B4（optimized/高强度需要主动牌力）——只在与主动信号搭配时（fast≥2 & tutors≥3 &
-  // free≥2）计入 B4，或经变局牌张数下限（官方 3 张和 6 张两道线）进档。Stax 是主动控制轴，
+  // free≥2）计入 B4，或经 Game Changer 张数下限（官方 3 张和 6 张两道线）进档。Stax 是主动控制轴，
   // denial≥4 仍可独立 B4。参见四支柱门槛里「锋利度」同样是必要非充分。
   if (fast >= 4
     || tutors >= 5
@@ -675,7 +675,7 @@ function signalBand(signals) {
     || (fast >= 2 && tutors >= 3 && free >= 2)
     || (command >= 1 && fast >= 3 && tutors >= 3)) return 4;
 
-  // 一两张替费仍算「升级」结构信号（B3），与官方 1 到 3 张变局牌进 B3 对齐；
+  // 一两张替费仍算「升级」结构信号（B3），与官方 1 到 3 张 Game Changer 进 B3 对齐；
   // 但不再让纯替费密度独自冲到 B4。
   if (fast >= 2
     || tutors >= 3
@@ -1165,20 +1165,21 @@ function evaluateBracket(parsed, options = {}) {
     const overFour = gameChangers.length > 6 || fastMana.length > 3;
     const overThree = gameChangers.length > 3 || fastMana.length > 0;
     const minimum = overFour ? 5 : (overThree ? 4 : 3);
-    let reason = 'B1 和 B2 不用变局牌';
-    if (gameChangers.length > 6) reason = 'B4 最多 6 张变局牌';
+    let reason = 'B1 和 B2 不用 Game Changer';
+    if (gameChangers.length > 6) reason = 'B4 最多 6 张 Game Changer';
     else if (overFour) reason = 'B4 最多 3 张快速法术力永久物';
     else if (fastMana.length) reason = 'B3 不许有快速法术力永久物';
-    else if (overThree) reason = 'B3 最多 3 张变局牌';
+    else if (overThree) reason = 'B3 最多 3 张 Game Changer';
     const fastManaCount = fastMana.length < gameChangers.length ? `${fastMana.length} 张` : '';
-    const fastManaNote = fastMana.length ? `（${fastManaCount}快速法术力永久物）` : '';
+    const fastManaNote = fastMana.length ? `（${fastManaCount}快速法术力）` : '';
     floorBracket = Math.max(floorBracket, minimum);
     evidence.push(buildEvidence(
       overFour ? 'GAME_CHANGER_OVER_B4' : (overThree ? 'GAME_CHANGER_OVER_LIMIT' : 'GAME_CHANGER_PRESENT'),
       'rule',
       gameChangers,
-      // 快速法术力永久物的线比总张数更严，写进标题，免得只看到 1 张变局牌却是 B4
-      `${gameChangers.length} 张变局牌${fastManaNote}`,
+      // 快速法术力永久物的线比总张数更严，写进标题，免得只看到 1 张 Game Changer 却是 B4。
+      // 标题一行放不下全称，用短的，全称在下面那句规则里
+      `${gameChangers.length} 张 Game Changer${fastManaNote}`,
       `${reason}，最低 B${minimum}`,
       minimum,
     ));

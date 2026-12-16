@@ -25,7 +25,7 @@ const changerGroups = GAME_CHANGER_CATEGORIES.map((category) => {
       id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
       name,
       kind: 'changer',
-      status: '变局牌',
+      status: 'Game Changer',
       category: `${category.zh}（${category.en}）${hint && `，${hint}`}`,
       added: GAME_CHANGERS_ADDED.includes(name),
     })),
@@ -60,15 +60,15 @@ Page({
     ...search(''),
     changersUpdated: GAME_CHANGERS_UPDATED,
     changersChange: `这次更新加入 ${GAME_CHANGERS_ADDED.length} 张，标了新增，移出 ${GAME_CHANGERS_REMOVED.join('、')}`,
-    // 2026-12-14 官方图表里和变局牌有关的几行
+    // 2026-12-14 官方图表里和 Game Changer 有关的几行
     limits: [
-      { id: 'b12', bracket: 'B1 B2', text: '不用变局牌' },
+      { id: 'b12', bracket: 'B1 B2', text: '不用 Game Changer' },
       { id: 'b3', bracket: 'B3', text: '最多 3 张，不能有快速法术力永久物' },
       { id: 'b4', bracket: 'B4', text: '最多 6 张，其中快速法术力永久物最多 3 张' },
       { id: 'b5', bracket: 'B5', text: '不限' },
     ],
     imageErrors: {},
-    // 变局牌列表用小图、详情用大图，是两个地址，各记各的失败
+    // Game Changer 列表用小图、详情用大图，是两个地址，各记各的失败
     thumbErrors: {},
     selected: null,
     pollId: '',
@@ -133,7 +133,7 @@ Page({
   },
   onShareAppMessage() {
     return this.data.view === 'changers'
-      ? { title: 'Commander 变局牌', path: '/community/pages/banlist/index?view=changers' }
+      ? { title: 'Commander Game Changer 名单', path: '/community/pages/banlist/index?view=changers' }
       : { title: 'Commander 禁牌表', path: '/community/pages/banlist/index' };
   },
 });

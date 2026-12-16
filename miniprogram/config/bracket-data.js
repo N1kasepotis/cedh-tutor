@@ -6,7 +6,7 @@
 // - https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 // - https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026
 // - https://magic.wizards.com/en/banned-restricted-list
-// 2026-12-14 的规则（官方图表原文）：B1 和 B2 不用变局牌；B3 最多 3 张，且不能是快速法术力永久物类；
+// 2026-12-14 的规则（官方图表原文）：B1 和 B2 不用 Game Changer；B3 最多 3 张，且不能是快速法术力永久物类；
 // B4 最多 6 张，其中快速法术力永久物类最多 3 张；B1 到 B3 最多打算拿一个额外回合，
 // 不能有两张牌就形成循环、锁场或获胜的组合技；B1 到 B4 都不能大规模炸地；B5 没有构筑限制。
 
@@ -57,7 +57,7 @@ const UNLIMITED_TIERS = Object.freeze({
   cedh: Object.freeze({ zh: 'cEDH' }),
 });
 
-// 变局牌清单和五类在 config/game-changers.js，这里和禁牌页共用那一份。
+// Game Changer 清单和五类在 config/game-changers.js，这里和禁牌页共用那一份。
 
 // 当前官方 Commander 具名禁牌；Conspiracy / ante / 冒犯性牌等类别禁令不在轻量名字集内。
 const BANNED_CARDS = Object.freeze([

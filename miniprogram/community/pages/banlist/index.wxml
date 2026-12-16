@@ -3,12 +3,12 @@
   <view class="content-layer">
     <view class="page-heading">
       <text class="eyebrow">EDH hub</text>
-      <text class="title">禁牌与变局牌</text>
+      <text class="title">禁牌与 Game Changer</text>
       <view class="subtitle">Commander 官方名单与解禁投票</view>
     </view>
     <view wx:if="{{selected}}">
       <button hover-class="pressable-active" class="link" bindtap="close">
-        {{selected.kind === 'changer' ? '← 全部变局牌' : '← 全部禁牌'}}
+        {{selected.kind === 'changer' ? '← 全部 Game Changer' : '← 全部禁牌'}}
       </button>
       <view class="ban-detail">
         <image
@@ -49,7 +49,7 @@
     <block wx:else>
       <view class="list-tabs" aria-role="tablist" aria-label="官方名单">
         <button hover-class="pressable-active" hover-stay-time="120" class="list-tab {{view === 'banned' ? 'is-selected' : ''}}" aria-role="tab" aria-selected="{{view === 'banned'}}" data-view="banned" bindtap="selectView">禁牌</button>
-        <button hover-class="pressable-active" hover-stay-time="120" class="list-tab {{view === 'changers' ? 'is-selected' : ''}}" aria-role="tab" aria-selected="{{view === 'changers'}}" data-view="changers" bindtap="selectView">变局牌</button>
+        <button hover-class="pressable-active" hover-stay-time="120" class="list-tab {{view === 'changers' ? 'is-selected' : ''}}" aria-role="tab" aria-selected="{{view === 'changers'}}" data-view="changers" bindtap="selectView">Game Changer</button>
       </view>
       <block wx:if="{{view === 'banned'}}">
         <view class="list-toolbar">
@@ -99,7 +99,7 @@
         </view>
         <view wx:if="{{!cards.length}}" class="empty">
           <view>禁牌里没有这张牌</view>
-          <button wx:if="{{changerCount}}" hover-class="pressable-active" class="link empty-link" data-view="changers" bindtap="selectView">变局牌里有 {{changerCount}} 张</button>
+          <button wx:if="{{changerCount}}" hover-class="pressable-active" class="link empty-link" data-view="changers" bindtap="selectView">Game Changer 里有 {{changerCount}} 张</button>
           <view wx:else>试试英文牌名</view>
         </view>
         <view class="section">
@@ -133,7 +133,7 @@
         <input
           class="ban-search"
           placeholder="搜索牌名，例如 Rhystic Study"
-          aria-label="搜索变局牌"
+          aria-label="搜索 Game Changer"
           value="{{query}}"
           bindinput="search"
           maxlength="80"
@@ -172,7 +172,7 @@
           </button>
         </view>
         <view wx:if="{{!changerCount}}" class="empty">
-          <view>变局牌里没有这张牌</view>
+          <view>Game Changer 里没有这张牌</view>
           <button wx:if="{{cards.length}}" hover-class="pressable-active" class="link empty-link" data-view="banned" bindtap="selectView">禁牌里有 {{cards.length}} 张</button>
           <view wx:else>试试英文牌名</view>
         </view>
@@ -182,7 +182,7 @@
         </view>
         <view class="quiet-footer">
           <button hover-class="pressable-active" class="link quiet-link" bindtap="source">
-            复制官方变局牌公告链接
+            复制官方 Game Changer 公告链接
           </button>
         </view>
       </block>

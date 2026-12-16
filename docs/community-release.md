@@ -113,7 +113,7 @@ Commander 禁表核对于 2026-12-16，包含 40 张全面禁用牌及 Lutri 的
 
 2026-09-14 开手题 ID 整体更换，旧的三道自拟题不再接受投票。云函数按 `catalog.js` 判定题目是否存在，需要用同步后的副本重新部署 `community`，新题才能投票；部署前服务端不认这些题号（返回 `INVALID_VOTE`）：练习页不显示社区票数，也不报错；禁牌表遇到未开放的轮次显示“这一轮投票暂未开放”。
 
-2026-12-14 官方解禁 Griselbrand 和 Sylvan Primordial，客户端和 `cloudfunctions/community/catalog.js` 已同步移除这两张，投票轮次仍是 `commander-2026-09-09`。其余的牌题号没变，旧票接着算，不需要为此重新部署 `community`。线上旧副本里那两张牌的题号只是没有入口，不影响读票。变局牌名单、卡图和中文名只在小程序包里，云函数用不到。
+2026-12-14 官方解禁 Griselbrand 和 Sylvan Primordial，客户端和 `cloudfunctions/community/catalog.js` 已同步移除这两张，投票轮次仍是 `commander-2026-09-09`。其余的牌题号没变，旧票接着算，不需要为此重新部署 `community`。线上旧副本里那两张牌的题号只是没有入口，不影响读票。Game Changer 名单、卡图和中文名只在小程序包里，云函数用不到。
 
 ## 2026-09-14 云函数重新部署
 

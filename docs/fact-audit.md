@@ -51,11 +51,11 @@
 - [完整规则入口](https://magic.wizards.com/en/rules)，2026-09-25 生效的完整规则：202.3、601.2f、903.7、901、103、704.5d
 - [Commander Brackets 2025-10-21 更新](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-october-21-2025)
 - [Commander Brackets 2026-02-09 更新](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-february-9-2026)
-- [Commander Brackets 2026-12-14 更新](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)：五档新名字、回合预期、59 张变局牌和五类。分色名单与五类名单逐张对过，两份一致
-- [2026-12-14 禁限公告](https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026)：解禁 Griselbrand 和 Sylvan Primordial，两张都进变局牌，没有新增禁牌
+- [Commander Brackets 2026-12-14 更新](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026)：五档新名字、回合预期、59 张 Game Changer 和五类。分色名单与五类名单逐张对过，两份一致
+- [2026-12-14 禁限公告](https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026)：解禁 Griselbrand 和 Sylvan Primordial，两张都进 Game Changer，没有新增禁牌
 - [当前官方禁限牌表](https://magic.wizards.com/en/banned-restricted-list)：2026-12-16 核对，40 张具名禁牌与 Lutri 行侣限定状态一致；Conspiracy、ante、冒犯性牌的类别禁令另列
-- [官方简中赛制页](https://magic.wizards.com/zh-Hans/formats/commander)：Game Changers 译作变局牌。五档的名字和五类在中文页上仍是英文，页面里的中文档名和类名是本工具的说明
-- 变局牌与禁牌的 65 个中文名取自 Scryfall 收录的官方简中印次，和 Forge 的译名表对过，64 个一致。Prophet of Kruphix 以印刷牌面「克鲁菲斯的先知」为准
+- [官方简中赛制页](https://magic.wizards.com/zh-Hans/formats/commander)：Game Changers 在官方中文页上译作变局牌，本工具按用户的意思写英文原名。五档的名字和五类在中文页上仍是英文，页面里的中文档名和类名是本工具的说明
+- Game Changer 与禁牌的 65 个中文名取自 Scryfall 收录的官方简中印次，和 Forge 的译名表对过，64 个一致。Prophet of Kruphix 以印刷牌面「克鲁菲斯的先知」为准
 - [Commander 格式页](https://magic.wizards.com/en/formats/commander)：五档的目的为牌桌匹配，构筑意图不能仅由牌价或低曲线推断
 - Scryfall 当前 Oracle：The Cabbage Merchant、Peregrin Took、Academy Manufactor、Jaheira, Friend of the Forest、Ral, Monsoon Mage、Isochron Scepter、Dramatic Reversal
 - [Commander Spellbook 标签指南](https://commanderspellbook.com/syntax-guide/)、当前公开双卡 API 与 [EDHTop16](https://edhtop16.com/)

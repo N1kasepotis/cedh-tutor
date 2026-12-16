@@ -12,8 +12,8 @@ Page({
     entries: [
       {
         id: 'banlist',
-        title: '禁牌与变局牌',
-        description: '官方名单与解禁投票',
+        title: '禁牌表',
+        description: '附 Game Changer 名单',
         tag: '讨论',
       },
       {
