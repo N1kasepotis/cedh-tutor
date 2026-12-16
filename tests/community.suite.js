@@ -682,7 +682,7 @@ test('EDH hub keeps its new name, a lean passport entry and no tracker shortcut'
   assert.match(wxml, /<text class="title">EDH hub<\/text>/);
   assert.match(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'), /"navigationBarTitleText": "EDH hub"/);
   const mini = path.join(__dirname, '../miniprogram');
-  assert.match(fs.readFileSync(path.join(mini, 'pages/index/index.wxml'), 'utf8'), /<text>EDH hub<\/text><text>名片 \/ 禁牌 \/ 条约 \/ 练习 →<\/text>/);
+  assert.match(fs.readFileSync(path.join(mini, 'pages/index/index.wxml'), 'utf8'), /<text class="home-community-name">EDH hub<\/text><text class="home-community-list">名片 \/ 禁牌 \/ 条约 \/ 练习 →<\/text>/);
   const stale = [];
   const walk = (folder) =>
     fs.readdirSync(folder, { withFileTypes: true }).forEach((entry) => {

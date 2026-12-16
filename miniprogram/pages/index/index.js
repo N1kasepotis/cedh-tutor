@@ -66,6 +66,8 @@ Page({
       wx.loadFontFace({
         family: 'cEDHDisplay',
         source: `url("data:font/woff2;base64,${titleFontBase64}")`,
+        // 字体本身就是黑体。不声明的话会按常规字重登记，字标要 900 时 iOS 会再描粗一层，边缘发虚
+        desc: { weight: '900' },
         global: false,
         scopes: ['webview'],
         success: () => {},

@@ -127,23 +127,26 @@ page {
   white-space: nowrap;
 }
 
-/* 字标跟随屏宽，黑字直接印在底色上，副标题反白 */
+/* 字标中间就是那条斜线，从左边距排到右边距。先拉宽再倾斜，笔画正好倾斜 10 度，
+   副标题尾端、日期块和斜线分隔都用这一个角度。 */
 .home-title-brand {
   color: #0A0A0A;
   font-family: "cEDHDisplay", "Arial Black", Impact, "Avenir Next Condensed", "DIN Condensed", sans-serif;
-  font-size: 13.6vw;
+  font-size: 12.9vw;
   font-weight: 900;
   letter-spacing: -0.06em;
   line-height: 0.84;
   -webkit-font-smoothing: antialiased;
-  transform: scaleX(1.18) skewX(-10deg);
+  transform: skewX(-10deg) scaleX(1.18);
   transform-origin: left center;
 }
 
+/* 点阵字只用 10px 的整数倍。字体一格正好落在整数个像素上，边缘才是硬的，
+   18px、16px、13px 都会把一格拆成小数像素，看着发虚。 */
 .home-title-zh {
   color: #FFFFFF;
-  font-size: 18px;
-  letter-spacing: 5px;
+  font-size: 20px;
+  letter-spacing: 1px;
   line-height: 1;
 }
 
@@ -157,31 +160,45 @@ page {
   gap: 6px;
 }
 
+/* 题词和入口英文跟字标同一副字体，不再用打字机体 */
 .home-motto {
   display: flex;
   flex-direction: column;
   margin-left: auto;
-  color: rgba(0,0,0,0.7);
-  font-family: "Courier New", Courier, ui-monospace, monospace;
+  color: #0A0A0A;
+  font-family: "cEDHDisplay", "Arial Black", Impact, sans-serif;
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.6px;
-  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.3;
   text-align: right;
   white-space: nowrap;
 }
 
+/* 黑底副标题，尾端按字标的角度切斜 */
 .home-title-zh-line {
+  position: relative;
   display: flex;
-  padding: 4px 7px 5px;
+  padding: 4px 6px 4px 7px;
   background: #0A0A0A;
   align-items: flex-start;
+}
+
+.home-title-zh-line::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -5px;
+  bottom: 0;
+  width: 8px;
+  background: #0A0A0A;
+  transform: skewX(-10deg);
 }
 
 /* 输入光标：白色 I 型竖线，和副标题同一个白，每秒闪一次（亮半秒、灭半秒，硬切，不渐隐）。
    尺寸照着这套点阵字体自己的竖线「|」：字体一个 em 分 10 格，一格 0.1em；
    「|」宽一格、高九格、贴着行底，汉字也是高九格、贴着行底，所以光标和字一样高，宽正好一笔。
-   它和副标题共用 .home-title-zh，字号跟着各个屏幕断点一起变，这些比例在每个断点都成立。
+   它和副标题共用 .home-title-zh 的字号，比例在每个断点都成立。
    副标题的字距在最后一个字后面也留了一点空，光标就落在下一个字该开始的地方。 */
 .home-cursor {
   align-self: flex-end;
@@ -196,6 +213,7 @@ page {
   50% { opacity: 0; }
 }
 
+/* 八行等高、左对齐、同字号 */
 .home-actions {
   box-sizing: border-box;
   display: flex;
@@ -204,7 +222,6 @@ page {
   border-top: 5px solid #0A0A0A;
 }
 
-/* 有意破坏：行高不等、部分偏移打破左对齐线、分割线粗暴混用 */
 .home-button {
   box-sizing: border-box;
   display: flex;
@@ -217,23 +234,11 @@ page {
   color: #0A0A0A;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid rgba(0,0,0,0.35);
+  border-bottom: 1px solid #0A0A0A;
   border-radius: 0;
-  transition: color 60ms linear, background-color 60ms linear;
 }
 
-.home-button-tall {
-  flex-grow: 1.45;
-}
-
-.home-button-short {
-  flex-grow: 0.72;
-}
-
-.home-button-shift {
-  padding-left: 64rpx;
-}
-
+/* 5px 黑线分三组：认识偏好，构筑验证和对局，记录复盘 */
 .home-button-heavy {
   border-bottom: 5px solid #0A0A0A;
 }
@@ -254,45 +259,49 @@ page {
   color: #0A0A0A;
   font-size: 20px;
   font-weight: 400;
-  letter-spacing: 3px;
+  letter-spacing: 2px;
   line-height: 1;
 }
 
-.home-button-zh-sm {
-  font-size: 16px;
-  letter-spacing: 2px;
-}
-
+/* 英文副标题是这一行里唯一说明点进去会发生什么的文字，按功能文本处理：纯黑、10px。
+   原来用点阵字加粗，系统只能把笔画描粗，边缘会糊，换成字标那副本来就粗的字体。 */
 .home-button-en {
   display: block;
   min-width: 0;
   margin-left: 20rpx;
   flex: 0 1 auto;
   overflow: hidden;
-  /* 副标题是这一行里唯一说明「点进去会发生什么」的功能文本，不按装饰文本的标准压小压淡：
-     10px + 0.7 alpha 在 #D0F03C 上约 7.5:1，过 WCAG AA 正文 4.5:1（原 9px / 0.55 只有约 4.46:1） */
-  color: rgba(0,0,0,0.7);
+  color: #0A0A0A;
+  font-family: "cEDHDisplay", "Arial Black", Impact, sans-serif;
   font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  line-height: 1;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-transform: uppercase;
 }
 
-/* 粗暴分割：字符 /// 一整行当分隔线 */
+/* 斜线分隔：一整排竖线字符整体倾斜，和字标同一个角度，夹在两条黑线中间。外层负责裁掉两端 */
 .home-rule-slash {
   flex: 0 0 auto;
-  padding: 1rpx 20rpx;
+  height: 9px;
   overflow: hidden;
   color: #0A0A0A;
+  border-bottom: 1px solid #0A0A0A;
+}
+
+.home-rule-marks {
+  display: block;
+  width: 120%;
+  margin-left: -10px;
   font-family: "Courier New", Courier, "Nimbus Mono PS", ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 1px;
-  line-height: 1;
+  letter-spacing: -1px;
+  line-height: 9px;
   white-space: nowrap;
+  transform: skewX(-10deg);
 }
 
 /* 事故色：随机一行"故障"成电光蓝底黑字，像一个 glitch/错误 */
@@ -310,7 +319,7 @@ page {
   display: block;
   flex: 0 0 auto;
   margin: 0 auto 0 20rpx;
-  transform: skewX(-12deg);
+  transform: skewX(-10deg);
 }
 
 /* 阴影只有这一层，任何状态都是黑色；色块压在上面 */
@@ -348,7 +357,7 @@ page {
   color: #0A0A0A;
 }
 
-/* 暴力按压：整块反相为黑底 + 电光蓝字，而非温柔缩放 */
+/* 暴力按压：整块反相为黑底 + 电光蓝字，而非温柔缩放。按下那一帧直接换色，不做过渡 */
 .home-button.home-index-active {
   background: #0A0A0A;
 }
@@ -364,6 +373,31 @@ page {
   color: #00B3FF;
 }
 
+.home-community-entry {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 32rpx 0 20rpx;
+  background: #0A0A0A;
+  color: #FFFFFF;
+  white-space: nowrap;
+}
+
+.home-community-name {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.home-community-list {
+  font-size: 10px;
+  letter-spacing: 1px;
+  line-height: 1;
+}
+
+.home-community-active {
+  color: #00B3FF;
+}
 
 /* 版权：极小近乎隐形的 fine print；左右加大内缩 + 安全区，避免贴边被屏幕圆角吞掉 */
 .home-colophon {
@@ -400,34 +434,18 @@ page {
   text-align: right;
 }
 
+/* 平板：字标不再跟着屏宽放大 */
 @media (min-width: 480px) {
   .home-title-brand {
-    font-size: 65px;
+    font-size: 60px;
   }
 }
 
-@media (max-width: 400px) {
-  .home-motto {
-    letter-spacing: 0;
-  }
-
-  .home-title-zh {
-    letter-spacing: 2px;
-  }
-}
-
+/* 窄屏只收紧字距，不缩字号：点阵字缩到 10 的倍数以外会发虚，英文再小就看不清 */
 @media (max-width: 360px) {
-  .home-motto {
-    font-size: 9px;
-  }
-
-  .home-title-zh {
-    font-size: 16px;
-  }
-
   .home-button-en {
     margin-left: 12rpx;
-    letter-spacing: 1px;
+    letter-spacing: 0.5px;
   }
 
   .home-meta-updated {
@@ -435,41 +453,13 @@ page {
   }
 }
 
-@media (max-width: 389px) {
-  .home-button-meta .home-button-en {
-    letter-spacing: 0;
-  }
-}
-
 @media (max-width: 340px) {
-  .home-title-zh-line {
-    padding-right: 4px;
-    padding-left: 4px;
-  }
-
-  .home-title-zh {
-    letter-spacing: 1px;
-  }
-
-  .home-button-zh {
-    letter-spacing: 1px;
-  }
-
+  .home-title-zh,
+  .home-button-zh,
   .home-button-en,
-  .home-meta-face {
+  .home-meta-face,
+  .home-community-list {
     letter-spacing: 0;
-  }
-
-  .home-button-meta .home-button-zh {
-    font-size: 18px;
-  }
-
-  .home-meta-face {
-    padding: 3px;
-  }
-
-  .home-button-shift {
-    padding-left: 40rpx;
   }
 }
 
@@ -485,27 +475,15 @@ page {
   .home-title-row {
     margin-top: 14rpx;
   }
-
-  .home-title-zh {
-    font-size: 15px;
-  }
 }
 
 @media (max-height: 600px) {
   .home-button {
     min-height: 40px;
   }
-
-  .home-title-brand {
-    font-size: 13vw;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-button {
-    transition: none;
-  }
-
   /* 线场停在完整段的起点，图形本身仍在，只是不再流动 */
   .home-field-drift {
     animation: none;
@@ -514,27 +492,4 @@ page {
   .home-cursor {
     animation: none;
   }
-}
-
-.home-community-entry {
-  display: flex;
-  flex: 0 0 44px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 32rpx 0 20rpx;
-  background: #0A0A0A;
-  color: #FFFFFF;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-@media (max-width: 360px) {
-  .home-community-entry {
-    font-size: 12px;
-    word-spacing: -0.12em;
-  }
-}
-
-.home-community-active {
-  color: #00B3FF;
 }

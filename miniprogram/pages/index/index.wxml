@@ -24,7 +24,7 @@
   <view class="home-content">
     <view class="home-hero" style="padding-top: {{homeNavClearancePx}}px;">
       <view class="home-title-block">
-        <text class="home-title-brand">cEDH Tutor</text>
+        <text class="home-title-brand">cEDH / Tutor</text>
         <view class="home-title-row">
           <view class="home-title-zh-line">
             <text class="home-title-zh">竞技指挥官导师</text>
@@ -39,21 +39,21 @@
     </view>
 
     <view class="home-actions" aria-role="navigation" aria-label="主要功能">
-      <view class="home-button home-button-edhti home-button-tall home-button-heavy {{glitchIndex === 0 ? 'is-glitch' : ''}}" aria-role="button" aria-label="人格测试" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goEdhti">
+      <view class="home-button home-button-edhti home-button-heavy {{glitchIndex === 0 ? 'is-glitch' : ''}}" aria-role="button" aria-label="人格测试" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goEdhti">
         <view class="home-button-text">
           <text class="home-button-zh">人格测试</text>
           <text class="home-button-en">EDHTI PROFILE</text>
         </view>
       </view>
 
-      <view class="home-button home-button-match home-button-short home-button-shift {{glitchIndex === 1 ? 'is-glitch' : ''}}" aria-role="button" aria-label="火花觉醒，指挥官问卷" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goQuiz">
+      <view class="home-button home-button-match {{glitchIndex === 1 ? 'is-glitch' : ''}}" aria-role="button" aria-label="火花觉醒，指挥官问卷" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goQuiz">
         <view class="home-button-text">
           <text class="home-button-zh">火花觉醒</text>
           <text class="home-button-en">COMMANDER FINDER</text>
         </view>
       </view>
 
-      <view class="home-rule-slash" aria-hidden="true">/////////////////////////////</view>
+      <view class="home-rule-slash" aria-hidden="true"><text class="home-rule-marks">||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||</text></view>
 
       <view class="home-button home-button-bracket {{glitchIndex === 2 ? 'is-glitch' : ''}}" aria-role="button" aria-label="强度分级" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goBracket">
         <view class="home-button-text">
@@ -62,21 +62,21 @@
         </view>
       </view>
 
-      <view class="home-button home-button-playtest home-button-short {{glitchIndex === 3 ? 'is-glitch' : ''}}" aria-role="button" aria-label="套牌试玩" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goPlaytest">
+      <view class="home-button home-button-playtest {{glitchIndex === 3 ? 'is-glitch' : ''}}" aria-role="button" aria-label="套牌试玩" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goPlaytest">
         <view class="home-button-text">
-          <text class="home-button-zh home-button-zh-sm">套牌试玩</text>
+          <text class="home-button-zh">套牌试玩</text>
           <text class="home-button-en">DECK SANDBOX</text>
         </view>
       </view>
 
-      <view class="home-button home-button-life home-button-tall home-button-heavy {{glitchIndex === 4 ? 'is-glitch' : ''}}" aria-role="button" aria-label="血量记录" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goLifeTracker">
+      <view class="home-button home-button-life home-button-heavy {{glitchIndex === 4 ? 'is-glitch' : ''}}" aria-role="button" aria-label="血量记录" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goLifeTracker">
         <view class="home-button-text">
           <text class="home-button-zh">血量记录</text>
           <text class="home-button-en">LIFE COUNTER</text>
         </view>
       </view>
 
-      <view class="home-button home-button-random home-button-shift {{glitchIndex === 5 ? 'is-glitch' : ''}}" aria-role="button" aria-label="混沌工具" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goRandom">
+      <view class="home-button home-button-random {{glitchIndex === 5 ? 'is-glitch' : ''}}" aria-role="button" aria-label="混沌工具" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goRandom">
         <view class="home-button-text">
           <text class="home-button-zh">混沌工具</text>
           <text class="home-button-en">CHAOS TOOLKIT</text>
@@ -90,7 +90,7 @@
         </view>
       </view>
 
-      <view class="home-button home-button-meta home-button-tall {{glitchIndex === 7 ? 'is-glitch' : ''}}" aria-role="button" aria-label="环境梯度{{metaUpdatedLabel ? '，' + metaUpdatedLabel : ''}}" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goMeta">
+      <view class="home-button home-button-meta {{glitchIndex === 7 ? 'is-glitch' : ''}}" aria-role="button" aria-label="环境梯度{{metaUpdatedLabel ? '，' + metaUpdatedLabel : ''}}" hover-class="home-index-active" hover-start-time="0" hover-stay-time="60" bindtap="goMeta">
         <view class="home-button-text">
           <text class="home-button-zh">环境梯度</text>
           <view wx:if="{{metaUpdatedLabel}}" class="home-meta-updated" aria-hidden="true"><text class="home-meta-face">{{metaUpdatedLabel}}</text></view>
@@ -100,7 +100,7 @@
     </view>
 
     <view class="home-community-entry" aria-role="button" aria-label="EDH hub，名片、禁牌、条约、练习" hover-class="home-community-active" bindtap="goCommunity">
-      <text>EDH hub</text><text>名片 / 禁牌 / 条约 / 练习 →</text>
+      <text class="home-community-name">EDH hub</text><text class="home-community-list">名片 / 禁牌 / 条约 / 练习 →</text>
     </view>
     <view class="home-colophon" aria-label="版次与授权信息">
       <text class="home-colophon-item">BY CPP123 + 345</text>

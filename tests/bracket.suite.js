@@ -2033,7 +2033,7 @@ test('Bracket page and two home entries are wired without creating a Meta page',
   assert.match(bracketJs, /\.slice\(0, 3\)/);
 
   assert.doesNotMatch(indexWxss, /--home-accent-rgb|\.home-button-(?:edhti|match|bracket|playtest|life|random|tracker|meta)\s*\{/);
-  assert.match(indexWxss, /\.home-button\s*{[\s\S]*border-bottom:\s*1px solid rgba\(0,0,0,0\.35\)/);
+  assert.match(indexWxss, /\.home-button\s*{[\s\S]*border-bottom:\s*1px solid #0A0A0A/);
   assert.match(indexWxss, /\.home-index-active\s*{[\s\S]*background:\s*#0A0A0A/);
 });
 
